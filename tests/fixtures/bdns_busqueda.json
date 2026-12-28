@@ -1,0 +1,89 @@
+{
+  "content": [
+    {
+      "id": 1125873,
+      "mrr": false,
+      "numeroConvocatoria": "924312",
+      "descripcion": "Subvención Nominativa para Maratón de Futbol Sala 2026. Ayuntamiento de Picón",
+      "descripcionLeng": null,
+      "fechaRecepcion": "2026-08-10",
+      "nivel1": "LOCAL",
+      "nivel2": "DIPUTACIÓN PROV. DE CIUDAD REAL",
+      "nivel3": "DIPUTACIÓN PROVINCIAL DE CIUDAD REAL",
+      "codigoInvente": null
+    },
+    {
+      "id": 1125866,
+      "mrr": false,
+      "numeroConvocatoria": "924305",
+      "descripcion": "Subvención Nominativa para ayudas extraordinarias por efectos climáticos adversos. Ayuntamiento de Luciana\t\t\t",
+      "descripcionLeng": null,
+      "fechaRecepcion": "2026-08-10",
+      "nivel1": "LOCAL",
+      "nivel2": "DIPUTACIÓN PROV. DE CIUDAD REAL",
+      "nivel3": "DIPUTACIÓN PROVINCIAL DE CIUDAD REAL",
+      "codigoInvente": null
+    },
+    {
+      "id": 1125863,
+      "mrr": false,
+      "numeroConvocatoria": "924302",
+      "descripcion": "Subvención Nominativa para ayudas extraordinarias por efectos climáticos adversos. Ayuntamiento de Arroba de los Montes",
+      "descripcionLeng": null,
+      "fechaRecepcion": "2026-08-10",
+      "nivel1": "LOCAL",
+      "nivel2": "DIPUTACIÓN PROV. DE CIUDAD REAL",
+      "nivel3": "DIPUTACIÓN PROVINCIAL DE CIUDAD REAL",
+      "codigoInvente": null
+    },
+    {
+      "id": 1125861,
+      "mrr": false,
+      "numeroConvocatoria": "924300",
+      "descripcion": "CLUB DEPORTIVO CUENCA A CABALLO. SUBVENCIÓN NOMINATIVA CONCURSO HIPICO 2026",
+      "descripcionLeng": null,
+      "fechaRecepcion": "2026-08-10",
+      "nivel1": "LOCAL",
+      "nivel2": "DIPUTACIÓN PROV. DE CUENCA",
+      "nivel3": "DIPUTACIÓN PROVINCIAL DE CUENCA",
+      "codigoInvente": null
+    },
+    {
+      "id": 1125860,
+      "mrr": false,
+      "numeroConvocatoria": "924299",
+      "descripcion": "Subvención nominativa CEOE GASTOS SEDES 2026.",
+      "descripcionLeng": null,
+      "fechaRecepcion": "2026-08-10",
+      "nivel1": "LOCAL",
+      "nivel2": "DIPUTACIÓN PROV. DE CUENCA",
+      "nivel3": "DIPUTACIÓN PROVINCIAL DE CUENCA",
+      "codigoInvente": null
+    }
+  ],
+  "pageable": {
+    "sort": {
+      "sorted": true,
+      "unsorted": false,
+      "empty": false
+    },
+    "pageNumber": 0,
+    "pageSize": 5,
+    "offset": 0,
+    "unpaged": false,
+    "paged": true
+  },
+  "last": false,
+  "totalElements": 84,
+  "totalPages": 17,
+  "first": true,
+  "sort": {
+    "sorted": true,
+    "unsorted": false,
+    "empty": false
+  },
+  "numberOfElements": 5,
+  "size": 5,
+  "number": 0,
+  "empty": false
+}

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<response>
+  <status><code>200</code><text>ok</text></status>
+  <data>
+    <sumario>
+      <metadatos>
+        <publicacion>BOE</publicacion>
+        <fecha_publicacion>20260415</fecha_publicacion>
+      </metadatos>
+      <diario numero="92">
+        <sumario_diario>
+          <identificador>BOE-S-2026-92</identificador>
+          <url_pdf>https://www.boe.es/boe/dias/2026/04/15/pdfs/BOE-S-2026-92.pdf</url_pdf>
+        </sumario_diario>
+
+        <seccion codigo="3" nombre="III. Otras disposiciones">
+          <departamento codigo="9001" nombre="MINISTERIO DE DERECHOS SOCIALES, CONSUMO Y AGENDA 2030">
+            <epigrafe nombre="Subvenciones">
+              <item>
+                <identificador>BOE-A-2026-1234</identificador>
+                <titulo>Resolución de 14 de abril de 2026, por la que se convocan subvenciones para la realización de programas de interés general dirigidos a infancia y adolescencia en situación de vulnerabilidad.</titulo>
+                <url_pdf>https://www.boe.es/boe/dias/2026/04/15/pdfs/BOE-A-2026-1234.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-1234</url_html>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-1235</identificador>
+                <titulo>Extracto de la Orden por la que se establecen las bases reguladoras para la concesión de ayudas a entidades del tercer sector en materia de cooperación internacional.</titulo>
+                <url_pdf>https://www.boe.es/boe/dias/2026/04/15/pdfs/BOE-A-2026-1235.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-1235</url_html>
+              </item>
+              <item>
+                <identificador>BOE-A-2026-1236</identificador>
+                <titulo>Real Decreto 200/2026 sobre régimen de seguridad alimentaria en establecimientos de restauración colectiva.</titulo>
+                <url_pdf>https://www.boe.es/boe/dias/2026/04/15/pdfs/BOE-A-2026-1236.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-1236</url_html>
+              </item>
+            </epigrafe>
+          </departamento>
+        </seccion>
+
+        <seccion codigo="5" nombre="V. Anuncios">
+          <departamento codigo="9100" nombre="COMUNIDAD AUTONOMA DE ANDALUCIA">
+            <epigrafe nombre="Anuncios">
+              <item>
+                <identificador>BOE-B-2026-9999</identificador>
+                <titulo>Convocatoria de subvenciones para asociaciones juveniles que desarrollen programas de inclusión social en el ámbito autonómico.</titulo>
+                <url_pdf>https://www.boe.es/boe/dias/2026/04/15/pdfs/BOE-B-2026-9999.pdf</url_pdf>
+                <url_html>https://www.boe.es/diario_boe/txt.php?id=BOE-B-2026-9999</url_html>
+              </item>
+            </epigrafe>
+          </departamento>
+        </seccion>
+      </diario>
+    </sumario>
+  </data>
+</response>

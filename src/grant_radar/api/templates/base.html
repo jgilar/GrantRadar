@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}GrantRadar{% endblock %}</title>
+  {# El panel está publicado en internet por Tailscale Funnel, así que el script
+     de un CDN de terceros va con SRI: si unpkg sirviera otra cosa, el navegador
+     la rechaza en vez de ejecutarla. Al subir la versión hay que recalcular el
+     hash (`openssl dgst -sha384 -binary htmx.min.js | openssl base64 -A`). #}
+  <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"
+          integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+"
+          crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --green: #0a8a5b;
+      --green-dim: #e7f5ee;
+      --red: #c0392b;
+      --amber: #d8910c;
+      --gray-100: #f7f7f7;
+      --gray-300: #e1e4e8;
+      --gray-500: #9aa3ad;
+      --gray-700: #4b5563;
+      --text: #1f2937;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 16px 20px 60px 20px;
+      line-height: 1.5;
+    }
+    /* El listado usa toda la pantalla. Las páginas de lectura, no: una línea de
+       texto de lado a lado de un monitor no se lee bien. */
+    body.wide { max-width: none; }
+    a { color: var(--green); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    h1, h2, h3 { color: var(--text); }
+    h1 { font-size: 22px; margin: 16px 0 4px 0; }
+    h2 { font-size: 18px; margin: 24px 0 8px 0; }
+    h3 { font-size: 16px; margin: 18px 0 6px 0; }
+    nav { padding: 12px 0; border-bottom: 1px solid var(--gray-300); margin-bottom: 16px; font-size: 14px; }
+    nav .brand { font-weight: 600; color: var(--green); margin-right: 16px; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 9999px;
+      font-size: 11px; font-weight: 600; vertical-align: middle;
+    }
+    .badge-recurrent { background: var(--green-dim); color: var(--green); }
+    .badge-analogous { background: #fff3da; color: var(--amber); }
+    .badge-new { background: #e7eef9; color: #2563eb; }
+    .badge-no-match { background: #f3f4f6; color: var(--gray-500); }
+    .badge-presented { background: var(--green); color: white; }
+    .badge-ignored { background: var(--gray-300); color: var(--gray-700); }
+    /* M8 — confianza de la sugerencia de memoria base */
+    .badge-high { background: var(--green-dim); color: var(--green); }
+    .badge-medium { background: #fff3da; color: var(--amber); }
+    .badge-low { background: #f3f4f6; color: var(--gray-700); }
+    .badge-none { background: #f3f4f6; color: var(--gray-500); }
+    /* M8 — status de draft_runs */
+    .badge-running { background: #fff3da; color: var(--amber); }
+    .badge-ok { background: var(--green-dim); color: var(--green); }
+    .badge-error { background: #fee2e2; color: #b91c1c; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--gray-300); }
+    th { font-weight: 600; color: var(--gray-700); background: var(--gray-100); }
+    tr:hover td { background: #fafafa; }
+    th a { color: inherit; }
+    th .flecha { color: var(--gray-500); font-weight: 400; }
+    th .flecha.activa { color: var(--green); font-weight: 600; }
+    /* La tabla desbordaba el viewport del teléfono y arrastraba con ella la
+       página entera. Encerrarla en su propio contenedor con scroll deja el
+       desbordamiento dentro de la tabla, que es donde se puede manejar. */
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 480px; }
+    /* Lo largo pasa a otra línea en vez de empujar las columnas de la derecha
+       fuera de la pantalla. `anywhere` parte también una palabra suelta. */
+    .wrap { overflow-wrap: anywhere; }
+    .meta { color: var(--gray-700); font-size: 13px; }
+    .nowrap { white-space: nowrap; }
+    button, .btn {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--gray-300);
+      background: white;
+      font-size: 14px;
+      cursor: pointer;
+      color: var(--text);
+    }
+    button.primary, .btn.primary { background: var(--green); color: white; border-color: var(--green); }
+    button.danger, .btn.danger { background: var(--red); color: white; border-color: var(--red); }
+    button:hover, .btn:hover { filter: brightness(0.95); text-decoration: none; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    form.inline { display: inline; }
+    .card { border: 1px solid var(--gray-300); border-radius: 8px; padding: 14px; margin: 10px 0; background: white; }
+    .card.warn { border-left: 4px solid var(--amber); }
+    .card.info { border-left: 4px solid var(--green); }
+    .checkbox-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 6px 14px;
+      margin: 8px 0;
+    }
+    .checkbox-grid label {
+      display: flex; gap: 6px; align-items: center; font-size: 14px;
+    }
+    .reference-snippet {
+      font-size: 13px; color: var(--gray-700);
+      background: var(--gray-100); padding: 8px 10px; border-radius: 6px; margin: 4px 0;
+    }
+    .reference-snippet .cite { color: var(--green); font-weight: 600; }
+    .small { font-size: 12px; color: var(--gray-500); }
+    .plazo-hoy, .plazo-urgente { color: var(--red); font-weight: 600; }
+    .plazo-proximo { color: var(--amber); }
+    /* Menú de motivos de descarte. Un <details> nativo abierto dentro de un <td>
+       estira la fila y descuadra la tabla entera, así que el panel va absolute y
+       fuera del flujo. Sin JS: el gesto tiene que seguir funcionando aunque falle
+       el CDN de HTMX. */
+    .reason-menu { position: relative; display: inline-block; }
+    .reason-menu > summary { list-style: none; cursor: pointer; }
+    .reason-menu > summary::-webkit-details-marker { display: none; }
+    .reason-menu-panel {
+      position: absolute; right: 0; z-index: 10; width: 240px; text-align: left;
+      background: white; border: 1px solid var(--gray-300); border-radius: 8px;
+      padding: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .12);
+    }
+    .reason-menu-panel .reason-title {
+      margin: 2px 4px 6px 4px; font-size: 12px; color: var(--gray-700); font-weight: 600;
+    }
+    .reason-option {
+      display: block; width: 100%; text-align: left; border: 0; background: none;
+      padding: 6px 8px; border-radius: 4px; font-size: 13px;
+    }
+    .reason-option:hover { background: var(--gray-100); }
+    .reason-note {
+      width: 100%; margin-top: 6px; padding: 6px 8px; font-size: 13px;
+      font-family: inherit; border: 1px solid var(--gray-300); border-radius: 4px;
+      resize: vertical;
+    }
+    .hint { font-size: 13px; color: var(--gray-700); font-style: italic; }
+    pre { background: var(--gray-100); padding: 10px; border-radius: 6px; overflow-x: auto; font-size: 13px; }
+
+    /* --- Teléfono ---------------------------------------------------------
+       Ella entra casi siempre desde el móvil, pinchando el enlace del correo.
+       El menú de descarte colgaba `absolute; right: 0` del último <td> de una
+       tabla de ocho columnas: en una pantalla estrecha ese <td> está fuera del
+       viewport, así que el panel se abría donde no se ve y había que hacer
+       scroll horizontal a ciegas para encontrarlo. Descartar es EL gesto del
+       panel; que no se pueda hacer con el pulgar vale más que varios de los
+       arreglos de plazos.
+
+       Abajo de ~640px el panel deja de colgar de la celda y se ancla al
+       viewport como una hoja inferior. `position: fixed` no lo clipa el
+       `overflow-x` del contenedor de la tabla, porque ese contenedor no crea
+       bloque contenedor para elementos fijos. */
+    @media (max-width: 640px) {
+      .reason-menu-panel {
+        position: fixed;
+        left: 8px; right: 8px; bottom: 8px; top: auto;
+        width: auto; max-height: 70vh; overflow-y: auto;
+      }
+      /* Objetivos táctiles: 13px y 6px de padding se fallan con el pulgar. */
+      .reason-option { padding: 12px 10px; font-size: 15px; }
+      .reason-menu > summary { padding: 8px 14px; }
+      .truncate { max-width: 44vw; }
+      body { padding-left: 12px; padding-right: 12px; }
+      /* Lo prescindible se esconde para que quepan las columnas que se usan:
+         estado, plazo y el botón de descartar. Siguen estando en el detalle. */
+      .col-secondary { display: none; }
+      th, td { padding: 8px 4px; }
+    }
+    /* Tableta: sin la etiqueta ni el organismo, el título respira y no hay que
+       deslizar. */
+    @media (max-width: 900px) {
+      .col-tablet { display: none; }
+    }
+  </style>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <nav>
+    <span class="brand">GrantRadar</span>
+    <a href="/">Convocatorias</a> ·
+    <a href="/health">Health</a>
+  </nav>
+  {% block content %}{% endblock %}
+</body>
+</html>

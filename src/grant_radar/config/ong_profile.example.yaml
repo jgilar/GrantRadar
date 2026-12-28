@@ -1,0 +1,53 @@
+# Perfil de una entidad INVENTADA. Cópialo a ong_profile.yaml, que no se versiona,
+# y pon los datos de la tuya. Mientras no exista, se usa este y se avisa en el log.
+ong:
+  name: "Fundación Ejemplo Social"
+  cif: "G00000000"
+  website: "https://fundacion.example.org"
+  founded: 2000
+  # Si un texto nombra a la entidad, pasa el filtro aunque no hable de sus temas.
+  legal_aliases:
+    - "fundación ejemplo social"
+
+# Palabras que hacen que una convocatoria llegue al evaluador.
+themes:
+  - "inclusión social"
+  - "exclusión social"
+  - "acción social"
+  - "proyectos sociales"
+  - "programa social"
+  - "servicios sociales"
+  - "entidades sociales"
+  - "tercer sector"
+  - "discapacidad"
+  - "personas mayores"
+  - "envejecimiento activo"
+  - "empleo"
+  - "contratación"
+  - "inserción laboral"
+  - "infancia"
+  - "familias"
+  - "voluntariado"
+  - "cooperación al desarrollo"
+  - "interés general"
+
+territory:
+  scopes: ["nacional", "autonómico"]
+  comunidades_autonomas: ["castilla-la mancha"]
+  provincias: ["Toledo", "Albacete", "Ciudad Real", "Cuenca", "Guadalajara"]
+  municipios: ["Toledo", "Albacete"]
+
+amounts:
+  min_eur: 1000
+  max_eur: 200000
+  warn_outside_range: true
+
+exclude_keywords:
+  - "startup"
+  - "i+d+i empresarial"
+  - "explotaciones agrarias"
+
+eligible_entity_types:
+  - "fundación"
+  - "asociación"
+  - "entidad sin ánimo de lucro"

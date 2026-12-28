@@ -1,0 +1,88 @@
+# Cascada del evaluador único (gate). Sin secretos: las API keys siguen
+# viniendo por variables de entorno (GRANT_GEMINI_API_KEY, GRANT_GROQ_API_KEY...).
+#
+# Las patas se prueban EN ORDEN; cada una define su propio tamaño de lote
+# porque el cuello de botella real es el TPM, no el RPM. Cuotas free medidas
+# en vivo (ago-2026; la de Groq, el 27/12/2026), no publicadas en blogs.
+#
+# Opcionales por pata:
+#   timeout            segundos por petición (60 si no se dice).
+#   last_resort        solo entra si ninguna anterior va a volver en 2 minutos.
+#   extra_body         campos propios de ese modelo. Se añaden a la petición (con
+#                      `provider: gemini`, a su `generationConfig`).
+#   reasoning_reserve  tokens de salida que se reservan de más, para lo que el
+#                      modelo razona antes de contestar. En las de Gemini no hay.
+#
+# `provider: openai_compat` con `base_url_env` es lo que permite apuntar a un
+# modelo autoalojado (Ollama hoy, vLLM o la instancia del drafter mañana) sin
+# tocar código: basta cambiar este fichero.
+
+cascade:
+  # Primaria: 15 RPM / 500 RPD / 250K TPM.
+  # OJO: `-latest` es un ALIAS. Google puede reapuntarlo a otro modelo —y con él
+  # a otra cuota— sin que este fichero cambie una letra, así que estas cifras
+  # tienen fecha de caducidad aunque se midieran bien. Si el gate empieza a dar
+  # 429 antes de lo previsto, lo primero es remedir en cabeceras, no subir de pata.
+  - provider: gemini
+    model: gemini-flash-lite-latest
+    batch_size: 18
+    enabled: true
+
+  # Colchón: 10 RPM / 100 RPD / 8K TPM / 200K tokens al día (consola de Groq,
+  # 27/12/2026). En las cabeceras solo vienen el segundo y el tercero.
+  # Un lote de 8 fichas de BDNS son 3.700 tokens de entrada, o 4.500 si todas
+  # vienen con los campos al máximo. Con los 3.500 de salida reservada, ni el
+  # peor lote pasa de 8.000. Con 9 sí pasaría.
+  # `reasoning_reserve`: los 400 + 300 por convocatoria de siempre son 2.800
+  # para un lote de 8, y razonando ha llegado a gastar 3.100.
+  # Golden, aciertos de 24 en tres pasadas: 22 así, 21 con esfuerzo `low`.
+  # qwen/qwen3.8-27b también saca 22, pero está en vista previa y su límite de
+  # 1.000 tokens de SALIDA por minuto (no sale en cabeceras) lo deja en lotes
+  # de 2.
+  - provider: groq
+    model: openai/gpt-oss-120b
+    batch_size: 8
+    extra_body:
+      reasoning_effort: medium
+      include_reasoning: false
+    reasoning_reserve: 700
+    enabled: true
+
+  # Desbordamiento: Gemma 4 31B por el API de Gemini. 30 RPM / 15K RPD / 16K TPM.
+  # OJO (medido 2026-08-10): ignora responseMimeType. Por eso json_mode: false:
+  # el parser tolerante lo rescata.
+  # Razonando tardaba 111-135 s en un lote de 6 y se quedaba sin salida para la
+  # respuesta. Con `minimal` no razona y tarda 65-89 s (medido el 27/12/2026; no
+  # admite `thinkingBudget`).
+  # De último recurso porque suele caer a la vez que Flash-Lite y, saturada,
+  # tarda hasta 79 s en dar cada 503. Mientras, Groq se queda parada: en la
+  # noche mala simulada, el gate pasaba de 22 minutos a 30-36.
+  - provider: gemini
+    model: gemma-4-31b-it
+    batch_size: 6
+    json_mode: false
+    extra_body:
+      thinkingConfig:
+        thinkingLevel: minimal
+    timeout: 180
+    last_resort: true
+    enabled: true
+
+  # Último recurso: modelo autoalojado. El servidor no tiene GPU, así que 7b en vez
+  # de 14b para que el fallback sea usable dentro de la ventana del run.
+  # El drafter conserva su propio GRANT_OLLAMA_MODEL.
+  - provider: openai_compat
+    name: local
+    model: qwen2.5:7b
+    base_url_env: GRANT_OLLAMA_URL
+    base_url_suffix: /v1
+    json_mode: false
+    batch_size: 6
+    last_resort: true
+    enabled: true
+
+  # OpenRouter: pendiente de regenerar la key. Poner enabled: true cuando exista.
+  - provider: openrouter
+    model: meta-llama/llama-3.3-70b-instruct:free
+    batch_size: 10
+    enabled: false

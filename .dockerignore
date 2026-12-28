@@ -1,0 +1,48 @@
+# Secrets — NUNCA en la imagen
+.env
+.env.local
+.env.*.local
+
+# Datos persistentes (se montan como volumen) — RGPD
+data/
+!data/templates/
+
+# venv local
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Caches dev
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Tests no se necesitan en runtime
+tests/
+
+# Build artefacts
+build/
+dist/
+*.egg-info/
+
+# VCS
+.git/
+.gitignore
+.gitattributes
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Plan files / docs intermedios
+*.md
+!README.md
+!AGENTS.md

@@ -1,0 +1,65 @@
+# Convocatorias que se repiten cada año, con datos públicos. Es un EJEMPLO: cópialo a
+# tracker.yaml, que no se versiona, y pon las que pide tu entidad.
+#
+# Una convocatoria nueva se reconoce si coincide el organismo y, en el título, alguna
+# palabra de `title_keywords_any_of` y todas las de `title_keywords_all_of`.
+trackers:
+  - tracker_key: irpf-nacional
+    name: "Programas de interés general (IRPF estatal)"
+    organism: "Ministerio de Derechos Sociales"
+    organism_keywords: ["derechos sociales"]
+    title_keywords_any_of: ["interés general"]
+    title_keywords_all_of: ["irpf"]
+    apertura_meses_historico: [5, 6]
+    url_template: null
+    enabled: true
+
+  - tracker_key: jccm-cooperacion
+    name: "Cooperación al desarrollo de la Junta"
+    organism: "Junta de Comunidades de Castilla-La Mancha"
+    organism_keywords: ["junta de comunidades"]
+    title_keywords_any_of: ["cooperación internacional", "cooperación al desarrollo"]
+    title_keywords_all_of: []
+    apertura_meses_historico: [3, 4]
+    url_template: null
+    enabled: true
+
+  - tracker_key: jccm-pris
+    name: "Proyectos de inclusión social"
+    organism: "Consejería de Bienestar Social"
+    organism_keywords: ["bienestar social"]
+    title_keywords_any_of: ["proyectos de inclusión social"]
+    title_keywords_all_of: []
+    apertura_meses_historico: [12]
+    url_template: null
+    enabled: true
+
+  - tracker_key: dipu-guadalajara-cooperacion
+    name: "Cooperación de la Diputación de Guadalajara"
+    organism: "Diputación de Guadalajara"
+    organism_keywords: ["diputación de guadalajara", "diputación provincial de guadalajara"]
+    title_keywords_any_of: ["cooperación al desarrollo"]
+    title_keywords_all_of: []
+    apertura_meses_historico: [4]
+    url_template: null
+    enabled: true
+
+  - tracker_key: fundacion-mutua-madrilena
+    name: "Ayudas a proyectos sociales de Mutua Madrileña"
+    organism: "Fundación Mutua Madrileña"
+    organism_keywords: ["mutua madrileña"]
+    title_keywords_any_of: ["proyectos sociales", "acción social"]
+    title_keywords_all_of: []
+    apertura_meses_historico: [9]
+    url_template: null
+    enabled: true
+
+  - tracker_key: fundacion-iberdrola-social
+    name: "Programa Social de Iberdrola"
+    organism: "Fundación Iberdrola España"
+    organism_keywords: ["iberdrola"]
+    title_keywords_any_of: ["programa social"]
+    title_keywords_all_of: []
+    apertura_meses_historico: [10]
+    url_template: null
+    enabled: true

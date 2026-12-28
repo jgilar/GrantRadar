@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Convocatorias — GrantRadar{% endblock %}
+{% block body_class %}wide{% endblock %}
+{% block content %}
+
+<h1>Convocatorias detectadas</h1>
+<p class="meta">{{ summary.pending }} pendiente(s) de triaje · {{ summary.preparing }} en preparación · {{ summary.presented }} presentadas · {{ summary.ignored }} descartadas · {{ summary.expired }} vencidas</p>
+{% if filter == 'pending' and opportunities|length < summary.pending %}
+<p class="meta">Se muestran {{ opportunities|length }} de {{ summary.pending }}: las que el evaluador dio por buenas, lo mismo que se avisa por correo. El resto, en «Pendientes sin filtrar».</p>
+{% endif %}
+
+<div class="row" style="margin: 12px 0;">
+  <a class="btn {% if filter == 'pending' %}primary{% endif %}" href="/?filter=pending&amp;order={{ order }}">Pendientes</a>
+  <a class="btn {% if filter == 'pending_all' %}primary{% endif %}" href="/?filter=pending_all&amp;order={{ order }}">Pendientes sin filtrar</a>
+  <a class="btn {% if filter == 'preparing' %}primary{% endif %}" href="/?filter=preparing&amp;order={{ order }}">En preparación</a>
+  <a class="btn {% if filter == 'discarded' %}primary{% endif %}" href="/?filter=discarded&amp;order={{ order }}">Descartadas</a>
+  <a class="btn {% if filter == 'expired' %}primary{% endif %}" href="/?filter=expired&amp;order={{ order }}" title="Con el plazo pasado. No salen en los demás filtros. El asterisco marca las de fecha calculada, por si conviene comprobarla">Vencidas</a>
+  <a class="btn {% if filter == 'all' %}primary{% endif %}" href="/?filter=all&amp;order={{ order }}">Todas</a>
+  {% include "_discovery_panel.html" %}
+</div>
+
+{% if not opportunities %}
+  <div class="card info">
+    <p>Sin convocatorias en este filtro. La búsqueda corre automáticamente cada noche; vuelve a comprobarlo mañana o pulsa «Buscar nuevas convocatorias».</p>
+  </div>
+{% else %}
+{% if total > opportunities|length %}
+<p class="meta">Son {{ total }} y se ven las {{ opportunities|length }} primeras, según el orden elegido.</p>
+{% endif %}
+{# Un clic ordena por la columna y otro invierte. #}
+{% macro cabecera(clave, clase='') -%}
+  {% set h = headers[clave] %}
+  <th class="nowrap {{ clase }}"{% if h.aria %} aria-sort="{{ h.aria }}"{% endif %}><a href="/?filter={{ filter }}&amp;order={{ h.next }}" title="{{ h.title }}">{{ h.label }} <span class="flecha{% if h.aria %} activa{% endif %}">{{ h.arrow }}</span></a></th>
+{%- endmacro %}
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      {{ cabecera('kind', 'col-secondary col-tablet') }}
+      {{ cabecera('detected', 'col-secondary') }}
+      {{ cabecera('title') }}
+      {{ cabecera('organism', 'col-secondary col-tablet') }}
+      {{ cabecera('deadline') }}
+      {{ cabecera('fit', 'col-secondary') }}
+      {# En «Pendientes» siempre dice «pendiente»: en el móvil no gasta sitio. #}
+      {% set solo_pendientes = filter in ('pending', 'pending_all') %}
+      {{ cabecera('status', 'col-secondary' if solo_pendientes else '') }}
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for opp in opportunities %}
+    <tr>
+      <td class="col-secondary col-tablet">
+        {% if opp.is_recurrent %}
+          <span class="badge badge-recurrent">recurrente</span>
+        {% elif opp.previous_year_match_id %}
+          <span class="badge badge-analogous">análoga</span>
+        {% elif opp.matches_ong_profile %}
+          <span class="badge badge-new">nueva</span>
+        {% else %}
+          <span class="badge badge-no-match">fuera perfil</span>
+        {% endif %}
+      </td>
+      <td class="meta nowrap col-secondary">{{ opp.detected_at.strftime('%Y-%m-%d') }}</td>
+      <td class="wrap"><a href="/opportunities/{{ opp.id }}" title="{{ opp.title }}">{{ opp.title|truncate(160) }}</a></td>
+      <td class="meta wrap col-secondary col-tablet">{{ opp.organism or '—' }}</td>
+      {# «sin confirmar» y no «—»: la ausencia de plazo es un dato que hay que
+         mirar, no un hueco. El asterisco marca lo deducido del texto, que no
+         consta en el registro oficial. #}
+      <td class="meta nowrap">
+        {% if opp.deadline %}
+          {{ opp.deadline.isoformat() }}{% if opp.deadline_origin in ('texto', 'derivado', 'llm') %}<abbr title="Plazo deducido del texto — no consta en el registro">*</abbr>{% endif %}
+          {% set franja, nota = deadline_notes[opp.id] %}
+          <br><span class="small plazo-{{ franja }}">{{ nota }}</span>
+        {% else %}
+          <span class="badge badge-no-match">sin confirmar</span>
+        {% endif %}
+      </td>
+      {# Encaje del gate. Sin veredicto se pinta "—" en vez de 0%: no evaluado y
+         encaje nulo son cosas distintas, y confundirlas haría descartar a mano
+         justo lo que el gate no llegó a mirar (p. ej. si se cayó la cascada). #}
+      <td class="col-secondary">
+        {% set verdict = verdicts.get(opp.id) %}
+        {% if verdict is none %}
+          <span class="badge badge-none" title="El evaluador todavía no la ha valorado">—</span>
+        {% else %}
+          <span class="badge badge-{% if verdict.encaje_perfil >= 0.6 %}high{% elif verdict.encaje_perfil >= min_encaje %}medium{% else %}low{% endif %}"
+                title="{{ verdict.resumen_1_linea or 'Encaje con el perfil de la ONG' }}">
+            {{ (verdict.encaje_perfil * 100) | round | int }}%
+          </span>
+        {% endif %}
+      </td>
+      <td{% if solo_pendientes %} class="col-secondary"{% endif %}>
+        {% if opp.triaging_status == 'pending' %}
+          <span class="badge badge-no-match">pendiente</span>
+        {% elif opp.triaging_status == 'preparing' %}
+          <span class="badge badge-amber">preparando</span>
+        {% elif opp.triaging_status == 'presented' %}
+          <span class="badge badge-presented">presentada</span>
+        {% elif opp.triaging_status == 'ignored' %}
+          <span class="badge badge-ignored" title="{{ reason_labels.get(opp.triaging_reason, 'Descartada antes de que se registrara el motivo') }}">descartada</span>
+          {% if opp.triaging_reason %}
+            <span class="small">{{ reason_labels.get(opp.triaging_reason, opp.triaging_reason) }}</span>
+          {% endif %}
+        {% endif %}
+      </td>
+      <td>
+        {% if opp.triaging_status == 'pending' %}
+        {# El motivo se pide con un clic más, no con un formulario: en una tanda de
+           10-25 convocatorias, cualquier cosa que haya que teclear se deja de usar.
+           El comentario libre vive solo en la vista de detalle por lo mismo. #}
+        <details class="reason-menu">
+          <summary class="btn small danger" title="Descartar">✕</summary>
+          <form method="post" action="/opportunities/{{ opp.id }}/triage" class="reason-menu-panel">
+            <input type="hidden" name="status" value="ignored">
+            <input type="hidden" name="redirect_to" value="/?filter={{ filter }}&amp;order={{ order }}">
+            <p class="reason-title">¿Por qué la descartas?</p>
+            {% for r in discard_reasons %}
+              <button class="reason-option" type="submit" name="reason" value="{{ r.slug }}">{{ r.etiqueta }}</button>
+            {% endfor %}
+          </form>
+        </details>
+        {% elif opp.triaging_status == 'ignored' %}
+        <form method="post" action="/opportunities/{{ opp.id }}/triage" class="inline">
+          <input type="hidden" name="status" value="pending">
+          <input type="hidden" name="redirect_to" value="/?filter={{ filter }}&amp;order={{ order }}">
+          <button class="small" type="submit" title="Restaurar">↺</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+{% endblock %}

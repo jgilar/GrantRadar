@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Acceso — GrantRadar{% endblock %}
+
+{% block content %}
+<div style="max-width:420px; margin:64px auto;">
+  <h1 style="margin-bottom:4px;">GrantRadar</h1>
+  <p style="color:var(--gray-700); margin-top:0;">
+    Introduce la contraseña de acceso para ver las convocatorias.
+  </p>
+
+  {% if error %}
+  <p style="background:#fdecea; border:1px solid var(--red); color:var(--red);
+            padding:10px 12px; border-radius:4px;">{{ error }}</p>
+  {% endif %}
+
+  <form method="post" action="/login">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <label for="password" style="display:block; margin-bottom:6px;">Contraseña</label>
+    <input type="password" id="password" name="password" required autofocus
+           autocomplete="current-password"
+           style="width:100%; padding:10px; border:1px solid var(--gray-300);
+                  border-radius:4px; font-size:16px;">
+    <button type="submit"
+            style="margin-top:14px; width:100%; padding:11px; border:0;
+                   border-radius:4px; background:var(--green); color:#fff;
+                   font-size:16px; cursor:pointer;">
+      Entrar
+    </button>
+  </form>
+
+  <p style="color:var(--gray-500); font-size:13px; margin-top:18px;">
+    La sesión queda guardada en este navegador durante 30 días.
+  </p>
+</div>
+{% endblock %}

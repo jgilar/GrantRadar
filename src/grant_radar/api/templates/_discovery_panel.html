@@ -1,0 +1,45 @@
+{#
+  Botón "Buscar nuevas convocatorias" + estado de la última búsqueda.
+
+  Se incluye en el listado y se sirve suelto en /admin/discovery-panel para que
+  htmx lo refresque. Mientras hay búsqueda en marcha el div se auto-consulta
+  cada 5s; al terminar, el fragmento devuelto ya no trae hx-get y el polling
+  para solo. Sin JavaScript sigue funcionando: el POST recarga la página y el
+  estado se ve igual, solo que hay que refrescar a mano.
+#}
+<div id="discovery-panel" class="row" style="margin-left: auto;"
+     {% if discovery.running %}
+     hx-get="/admin/discovery-panel?filter={{ filter }}"
+     hx-trigger="every 5s"
+     hx-swap="outerHTML"
+     {% endif %}>
+
+  {% if discovery.running %}
+    <span class="badge badge-running">⏳ Buscando convocatorias…</span>
+    <span class="hint">
+      Tarda unos minutos{% if discovery.elapsed_seconds is not none %}
+      (van {{ discovery.elapsed_seconds }}s){% endif %}. Esto se actualiza solo.
+    </span>
+
+  {% else %}
+    {% if discovery.error %}
+      <span class="badge badge-error">La última búsqueda falló</span>
+      <span class="hint" title="{{ discovery.error }}">{{ discovery.error|truncate(80) }}</span>
+    {% elif discovery.has_finished_run %}
+      {% if discovery.new_in_db %}
+        <span class="badge badge-ok">{{ discovery.new_in_db }} nueva(s)</span>
+        <a class="btn" href="/?filter=pending">Ver las nuevas</a>
+      {% else %}
+        <span class="badge badge-ok">Sin novedades</span>
+        <span class="hint">{{ discovery.discovered }} revisada(s), ninguna nueva.</span>
+      {% endif %}
+    {% endif %}
+
+    <form method="post" action="/admin/run-discovery" class="inline">
+      <input type="hidden" name="redirect_to" value="/?filter={{ filter }}">
+      <button type="submit" class="small">
+        {% if discovery.error %}🔄 Reintentar búsqueda{% else %}🔄 Buscar nuevas convocatorias{% endif %}
+      </button>
+    </form>
+  {% endif %}
+</div>

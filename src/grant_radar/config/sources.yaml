@@ -1,0 +1,139 @@
+# Fuentes de descubrimiento. Editable sin tocar código.
+
+# === BOE ===
+# El crawler descarga el sumario diario y filtra entradas que matcheen estas keywords.
+boe:
+  enabled: true
+  base_url: "https://www.boe.es/diario_boe/xml.php"
+  keywords:
+    - subvención
+    - subvenciones
+    - ayudas
+    - ayuda
+    - convocatoria
+    - bases reguladoras
+    - tercer sector
+    - ong
+    - asociación
+    - fundación
+  # Secciones del BOE de interés. Códigos según API datos abiertos:
+  # 1 = I. Disposiciones generales
+  # 2 = II. Autoridades y personal
+  # 3 = III. Otras disposiciones (la principal — convocatorias y bases reguladoras)
+  # 4 = IV. Administración de Justicia
+  # 5 = V. Anuncios
+  sections:
+    - "3"
+    - "5"
+
+# === Búsqueda web vía Tavily ===
+# El search es, para casi todos, un descubridor de financiadores que aún no
+# conocemos: los conocidos tienen watcher propio (config/watchers.yaml,
+# hash/diff de su página) y los públicos salen del registro BDNS y del DOCM.
+# Por eso las queries son genéricas.
+#
+# CADENCIA: DIARIA desde el 13/08/2026. Antes era semanal, y la justificación
+# —«los conocidos ya los cubren los watchers a diario»— era FALSA para tres
+# convocantes: caixa-social, fundacion-mutua-madrilena y leroy-merlin-social
+# están deshabilitados por WAF 403, así que para ellos el search no es un
+# refuerzo, es el ÚNICO canal. Semanal les dejaba seis días ciegos.
+#
+# Se cambia SIN tocar código con GRANT_SEARCH_DAYS (ver config/settings.py):
+#   "*" todos los días · "0" solo lunes · "0,3" lunes y jueves.
+#
+# Lo que costó, medido el 13/08/2026 y no estimado:
+#   - Tavily: plan Researcher, 1.000 créditos/mes, 217 consumidos. Con 9
+#     queries a 1 crédito, semanal eran ~39/mes (3,9 %) y diario son ~274/mes
+#     (27 %). La cuota no era la restricción, ni de lejos.
+#   - Volumen al gate: el search aportaba 39 de los 138 candidatos del barrido
+#     semanal. A diario son ~20 de BDNS + ~39 del search ≈ 59 por run.
+#   - Y la ventaja de verdad no es la cobertura, es la escalación del gate:
+#     `escalate_ambiguous` tiene tope de 20 y con 138 candidatos SATURABA (8
+#     lotes + 20 escalaciones = las 28 requests medidas). Con ~59 por run el
+#     tope deja de morder, así que cada convocatoria ambigua vuelve a recibir
+#     su juicio individual — y las ambiguas son justo donde vive el falso
+#     negativo caro. Ojo al PRIMER run tras el cambio: se encuentra el volumen
+#     acumulado y sí truncará; se ve en el log como `gate.escalate.truncado`.
+#
+# El análisis completo, en docs/hallazgo-9-cobertura.md.
+#
+# Los nombres de fundaciones/empresas son convocantes PÚBLICOS — la regla RGPD
+# prohíbe datos de la ONG y de su corpus (nombre, CIF, beneficiarios), no el
+# nombre público de quien convoca (test_rgpd_invariant.py lo verifica).
+tavily:
+  enabled: true
+  queries:
+    - "convocatoria ayudas entidades sin ánimo de lucro Castilla-La Mancha"
+    - "convocatoria fundación privada proyectos sociales tercer sector España"
+    - "nueva convocatoria ayudas discapacidad tercer sector"
+    - "convocatoria ayudas inclusión social entidades sociales España"
+    - "empresa convocatoria solidaria proyectos sociales entidades sin ánimo de lucro"
+    - "obra social convocatoria ayudas entidades sociales España"
+    - "convocatoria ayudas cooperación al desarrollo ONGD España"
+    - "premios y ayudas entidades sociales personas mayores convocatoria"
+    # Empleo/contratación — ámbito que no cubría ninguna de las 8 anteriores, y
+    # por eso el search devolvió la convocatoria hermana «de obra social» de
+    # MAPFRE en vez de «Ayudas al empleo ACCEDEMOS». Medida el 13/08/2026 sobre
+    # el corpus real del día: 10 resultados, 9 URLs que no traían las otras,
+    # +4 candidatos al gate (Fundación "la Caixa" +Empleo, Fundación ONCE FSE,
+    # FEMP fondos europeos, INAP). Coste: 1 crédito Tavily por run.
+    #
+    # OJO — esta query SOLA no habría salvado Accedemos: sí lo devuelve, pero
+    # el prefiltro lo tira («No matchea ningún tema del perfil ONG») porque
+    # `themes` de ong_profile.yaml no tiene «empleo» ni «contratación», solo
+    # «inserción laboral» y «empleabilidad». Ver docs/hallazgo-9-cobertura.md.
+    - "ayudas empleo inserción laboral entidades sociales convocatoria España"
+  # Topic Tavily (general | news). News para reaperturas recientes.
+  topic: "general"
+  search_depth: "basic"   # basic | advanced
+  max_results_per_query: 10
+
+# === BDNS — Base de Datos Nacional de Subvenciones ===
+# API REST pública sin auth: https://www.infosubvenciones.es/bdnstrans/api/
+# Fuente CANÓNICA de lo público: por ley toda subvención estatal, autonómica y
+# local pasa por aquí con campos estructurados.
+#
+# Se hacen dos barridos con filtro de servidor y se unen: estatal
+# (tipoAdministracion=C, ~5/día) y CLM + sus provincias (regiones 39-44,
+# ~13,5/día). Sobre cada superviviente se pide el detalle, que da tipo de
+# beneficiario y plazo — ambos deterministas, sin LLM.
+#
+# Los ids de región salen del catálogo /api/regiones:
+#   39 = ES42 Castilla-La Mancha · 40 Albacete · 41 Ciudad Real · 42 Cuenca
+#   43 Guadalajara · 44 Toledo
+bdns:
+  enabled: true
+  # Ventana de publicación, no de vigencia: el crawler ve lo REGISTRADO en los
+  # últimos N días, no todo lo que siga abierto. 14 en vez de 7 para que una
+  # pasada fallida o un fin de semana largo no abran un agujero de cobertura.
+  #
+  # Para un barrido inicial en frío (sistema recién puesto en marcha, o BD
+  # vaciada) subir a 365 una sola vez y devolverlo aquí: `is_open()` descarta
+  # lo caducado, así que no trae basura vencida, pero tarda ~20 min por las
+  # ~3.400 fichas de detalle a 0,25 s cada una.
+  lookback_days: 14
+  page_size: 200                # máximo que acepta el endpoint
+  max_pages: 10
+  include_estatal: true
+  region_ids: [39, 40, 41, 42, 43, 44]
+
+# === DOCM — Diario Oficial de Castilla-La Mancha ===
+# Sin API REST oficial. Scraping del sumario diario en HTML.
+# Si JCCM cambia la estructura, ajustar parse_sumario_html en crawler/docm.py.
+docm:
+  enabled: true
+  keywords:
+    - subvención
+    - subvenciones
+    - ayudas
+    - ayuda
+    - convocatoria
+    - bases reguladoras
+
+# === RSS de fundaciones (M3) ===
+rss:
+  enabled: false
+  feeds: []
+    # - name: "Fundación La Caixa"
+    #   url: "https://fundacionlacaixa.org/es/feed"
+    #   topic_hint: "obra social"

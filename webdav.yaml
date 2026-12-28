@@ -1,0 +1,11 @@
+address: "0.0.0.0"
+port: 80
+auth: true
+tls: false
+prefix: /
+
+users:
+  - username: "{env}GRANT_WEBDAV_USER"
+    password: "{env}GRANT_WEBDAV_PASSWORD"
+    scope: /data
+    modify: true

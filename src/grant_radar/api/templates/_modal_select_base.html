@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Elegir memoria base — GrantRadar{% endblock %}
+{% block content %}
+
+<p class="meta"><a href="/opportunities/{{ opp.id }}">← Volver a la convocatoria</a></p>
+
+<h1>Elegir memoria base</h1>
+<p class="meta">Para: <strong>{{ opp.title|truncate(100) }}</strong></p>
+<p class="hint">
+  El sistema usará la memoria seleccionada como base para generar el borrador.
+  El orden por defecto es por relevancia BM25 contra esta convocatoria.
+  La memoria sugerida automáticamente está marcada con <span class="badge badge-medium">sugerida</span>.
+</p>
+
+{% if not docs %}
+  <p class="hint">No hay memorias indexadas en el corpus. Sube algunas vía Syncthing/WebDAV primero.</p>
+{% else %}
+<form method="post" action="/opportunities/{{ opp.id }}/set-base">
+  <table>
+    <thead>
+      <tr>
+        <th></th>
+        <th>Memoria</th>
+        <th>Año</th>
+        <th>Organismo</th>
+        <th>Tema</th>
+        <th>BM25</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in docs %}
+      <tr>
+        <td>
+          <input type="radio" name="base_doc_id" value="{{ d.id }}"
+            {% if d.id == opp.selected_base_doc_id or (opp.selected_base_doc_id is none and d.id == opp.suggested_base_doc_id) %}checked{% endif %}>
+        </td>
+        <td>
+          <strong>{{ d.title or d.file_name or '(sin título)' }}</strong>
+          {% if d.id == opp.suggested_base_doc_id %}
+            <span class="badge badge-medium">sugerida</span>
+          {% endif %}
+        </td>
+        <td class="meta">{{ d.year or '—' }}</td>
+        <td class="meta">{{ d.organism or '—' }}</td>
+        <td class="meta">{{ d.theme or '—' }}</td>
+        <td class="meta">
+          {% if d.score is not none %}{{ '%.2f'|format(d.score) }}{% else %}—{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="row" style="margin-top: 16px;">
+    <button class="primary" type="submit">Aplicar selección</button>
+    <a class="btn" href="/opportunities/{{ opp.id }}">Cancelar</a>
+  </div>
+</form>
+{% endif %}
+
+{% endblock %}

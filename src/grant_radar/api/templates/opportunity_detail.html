@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+{% block title %}{{ opp.title|truncate(60) }} — GrantRadar{% endblock %}
+{% block content %}
+
+<p class="meta"><a href="/">← Volver al listado</a></p>
+
+<div class="row" style="margin-bottom: 4px;">
+  {% if opp.is_recurrent %}
+    <span class="badge badge-recurrent">recurrente</span>
+  {% elif opp.previous_year_match_id %}
+    <span class="badge badge-analogous">análoga</span>
+  {% elif opp.matches_ong_profile %}
+    <span class="badge badge-new">nueva</span>
+  {% else %}
+    <span class="badge badge-no-match">fuera perfil</span>
+  {% endif %}
+  <span class="badge badge-{{ opp.triaging_status }}">{{ opp.triaging_status }}</span>
+</div>
+
+<h1>{{ opp.title }}</h1>
+<p class="meta">
+  <strong>Detectada:</strong> {{ opp.detected_at.strftime('%Y-%m-%d %H:%M') }}
+  {% if opp.organism %} · <strong>Organismo:</strong> {{ opp.organism }}{% endif %}
+  {# Un suelo no se enseña como fecha a secas ni aquí ni en el correo: la misma
+     afirmación falsa escrita en dos sitios sigue siendo falsa dos veces. #}
+  {% if opp.deadline and opp.deadline_base_estimada %} · <strong>Plazo:</strong> a partir del {{ opp.deadline.isoformat() }} <span class="badge badge-no-match">suelo, sin confirmar</span>{% elif opp.deadline %} · <strong>Plazo:</strong> {{ opp.deadline.isoformat() }}{% else %} · <strong>Plazo:</strong> <span class="badge badge-no-match">sin confirmar</span>{% endif %}
+  {% if opp.amount_eur %} · <strong>Importe:</strong> {{ '{:,}'.format(opp.amount_eur).replace(',', '.') }}€{% endif %}
+</p>
+
+{# Procedencia del plazo. Un plazo deducido de un PDF y uno que consta en el
+   registro oficial no valen lo mismo, y presentarlos igual es lo que hacía que
+   el correo y el panel dijeran cosas distintas del mismo dato. #}
+<p class="hint">
+  Plazo: {{ deadline_label }}
+  {% if opp.deadline_base_estimada %}
+    <br><strong>Esta fecha es un suelo, no un cierre.</strong> Se contó desde el
+    alta en el registro BDNS, y la ley obliga a registrar antes de publicar en el
+    diario oficial, que es desde donde corre el plazo de verdad. Cierra a partir
+    de esa fecha, nunca antes. En lo medido la publicación llega unos seis días
+    después del alta.
+  {% endif %}
+  {% if deadline_is_deduced and opp.deadline_evidence %}
+    <br><em>«{{ opp.deadline_evidence }}»</em>
+    {% if opp.deadline_source_url %}
+      — <a href="{{ opp.deadline_source_url }}" target="_blank" rel="noopener">documento de origen ↗</a>
+    {% endif %}
+  {% endif %}
+</p>
+
+{# Telemetría: es el único sitio donde se sabe si el plazo era correcto, porque
+   quien lo mira acaba de abrir las bases. No va detrás de ningún flag ni
+   condicionado al estado de triaje: si solo apareciera a veces, la muestra
+   quedaría sesgada y la medición no serviría de nada. #}
+<form method="post" action="/opportunities/{{ opp.id }}/deadline-feedback" class="inline" style="margin: 8px 0;">
+  {# A un suelo no se le pregunta si es correcto: un «Sí» lo daría por fecha de
+     cierre confirmada y la ficha pasaría a «Vencidas» estando abierta. #}
+  {% if opp.deadline and not opp.deadline_base_estimada %}
+    <span class="hint">¿Es correcto este plazo?</span>
+    <button type="submit" name="veredicto" value="correcto">Sí</button>
+    <button type="submit" name="veredicto" value="incorrecto">No</button>
+  {% else %}
+    <span class="hint">¿Sabes la fecha límite?</span>
+  {% endif %}
+  <input type="date" name="fecha_real">
+  <button type="submit" name="veredicto" value="corregido">Corregir</button>
+</form>
+{% if opp.deadline_origin == 'humano' and opp.entry_origin != 'humano' %}
+<form method="post" action="/opportunities/{{ opp.id }}/deadline-release" style="margin: 8px 0;">
+  <button type="submit">Dejar como aproximada</button>
+  <span class="hint">¿Se confirmó por error? El sistema la vuelve a calcular y la revisa cada noche hasta que conste la definitiva.</span>
+</form>
+{% endif %}
+{% if deadline_feedback %}
+  <p class="hint">
+    Último juicio: <strong>{{ deadline_feedback[0]['veredicto'] }}</strong>
+    sobre un plazo de origen «{{ deadline_feedback[0]['origen_juzgado'] }}»
+    ({{ deadline_feedback[0]['created_at'][:10] }}).
+  </p>
+{% endif %}
+
+<p><a href="{{ opp.url }}" target="_blank" rel="noopener">Abrir convocatoria original ↗</a></p>
+
+{% if opp.profile_match_reason %}
+  <p class="hint">Match perfil ONG: {{ opp.profile_match_reason }}</p>
+{% endif %}
+
+{# Triaging buttons #}
+<div class="row" style="margin: 16px 0;">
+  {% if opp.triaging_status != 'preparing' %}
+    <form method="post" action="/opportunities/{{ opp.id }}/triage" class="inline">
+      <input type="hidden" name="status" value="preparing">
+      <button class="primary" type="submit">Preparar solicitud</button>
+    </form>
+  {% endif %}
+  {% if opp.triaging_status not in ('ignored', 'presented') %}
+    {# Aquí sí cabe el comentario libre: en el listado metería tecleo en el camino
+       rápido. Es un <textarea> y no un <input> a propósito — Enter en un input
+       dispara el envío implícito con el primer submit del formulario, y guardaría
+       «no encaja temáticamente» sin que ella lo hubiera elegido. #}
+    <details class="reason-menu">
+      <summary class="btn danger">Descartar</summary>
+      <form method="post" action="/opportunities/{{ opp.id }}/triage" class="reason-menu-panel">
+        <input type="hidden" name="status" value="ignored">
+        <p class="reason-title">¿Por qué la descartas?</p>
+        {% for r in discard_reasons %}
+          <button class="reason-option" type="submit" name="reason" value="{{ r.slug }}">{{ r.etiqueta }}</button>
+        {% endfor %}
+        <textarea class="reason-note" name="note" rows="2" maxlength="500"
+                  placeholder="Comentario (opcional)"></textarea>
+      </form>
+    </details>
+  {% endif %}
+  {% if opp.triaging_status == 'ignored' %}
+    <form method="post" action="/opportunities/{{ opp.id }}/triage" class="inline">
+      <input type="hidden" name="status" value="pending">
+      <button type="submit">Restaurar a pendiente</button>
+    </form>
+  {% endif %}
+  {% if opp.triaging_status == 'preparing' %}
+    <form method="post" action="/opportunities/{{ opp.id }}/triage" class="inline">
+      <input type="hidden" name="status" value="presented">
+      <button type="submit">Marcar como presentada</button>
+    </form>
+  {% endif %}
+</div>
+
+{% if opp.triaging_status == 'ignored' %}
+<p class="hint">
+  Descartada por: {{ current_reason.etiqueta if current_reason else 'sin motivo registrado' }}
+  {%- if opp.triaging_note %} — «{{ opp.triaging_note }}»{% endif %}
+</p>
+{% endif %}
+
+{# Aviso único cuando no hay ninguna vía de generación activa: es el estado real
+   hoy (solo búsqueda y aviso), y el panel debe decirlo en vez de ofrecer
+   botones que no llevan a ningún sitio. #}
+{% if not drafter_enabled and not starter_enabled %}
+<div class="card warn" style="margin: 16px 0;">
+  <h3>Preparar la solicitud: todavía no disponible</h3>
+  <p>
+    Por ahora el sistema <strong>busca convocatorias y te avisa</strong>. La
+    generación de documentos —memoria base, borrador y documento de arranque—
+    aún no está en funcionamiento.
+  </p>
+  <p class="hint">
+    Mientras tanto puedes abrir la convocatoria original en el enlace de arriba,
+    marcarla como «en preparación» para no perderla de vista, o descartarla.
+  </p>
+</div>
+{% endif %}
+
+{% if drafter_enabled %}
+{# M8: memoria base efectiva (sugerida automáticamente o override manual) #}
+<div class="card" style="margin: 16px 0;">
+  <h3>Memoria base para el borrador</h3>
+  {% if effective_base_doc %}
+    <p>
+      <strong>{{ effective_base_doc.title or effective_base_doc.file_name or '(sin título)' }}</strong>
+      {% if effective_base_is_override %}
+        <span class="badge badge-analogous">manual</span>
+      {% else %}
+        <span class="badge badge-{{ opp.suggested_base_confidence or 'none' }}">{{ opp.suggested_base_confidence or 'none' }}</span>
+      {% endif %}
+    </p>
+    <p class="meta">
+      {% if effective_base_doc.year %}año {{ effective_base_doc.year }}{% endif %}
+      {% if effective_base_doc.organism %} · {{ effective_base_doc.organism }}{% endif %}
+      {% if effective_base_doc.theme %} · {{ effective_base_doc.theme }}{% endif %}
+    </p>
+  {% else %}
+    <p class="hint">No hay memoria base asignada. Sin corpus relevante todavía.</p>
+  {% endif %}
+  <div class="row" style="margin-top: 8px;">
+    <a class="btn" href="/opportunities/{{ opp.id }}/select-base">Cambiar memoria base</a>
+    {% if effective_base_is_override %}
+    <form method="post" action="/opportunities/{{ opp.id }}/set-base" class="inline">
+      <input type="hidden" name="base_doc_id" value="">
+      <button type="submit" class="small">Volver a sugerencia automática</button>
+    </form>
+    {% endif %}
+  </div>
+
+  {# M8: bloque "Borrador" — depende del estado de last_draft_run #}
+  <h4 style="margin-top: 16px;">Borrador</h4>
+  {% if last_draft_run is none %}
+    <form method="post" action="/opportunities/{{ opp.id }}/draft" class="inline">
+      <button class="primary" type="submit"
+        {% if effective_base_doc is none %}disabled{% endif %}>
+        Generar borrador
+      </button>
+    </form>
+    {% if effective_base_doc is none %}
+      <p class="hint">Selecciona primero una memoria base.</p>
+    {% endif %}
+  {% elif last_draft_run.status == 'running' %}
+    <p><span class="badge badge-medium">⏳ Generando borrador (~5-15 min)…</span> <span class="hint">Refresca la página para ver el estado.</span></p>
+  {% elif last_draft_run.status == 'ok' and last_draft_filename %}
+    {% if user_syncthing_path %}
+      <a class="btn primary" href="ms-word:ofe|u|file:///{{ user_syncthing_path }}/Memorias/{{ last_draft_filename }}">
+        Abrir borrador en Word
+      </a>
+    {% else %}
+      <p class="hint">Borrador generado en <code>{{ last_draft_run.output_path }}</code>. Configura <code>GRANT_USER_SYNCTHING_PATH</code> para el botón "Abrir en Word".</p>
+    {% endif %}
+    <form method="post" action="/opportunities/{{ opp.id }}/draft" class="inline">
+      <button type="submit" class="small">Regenerar</button>
+    </form>
+    <p class="meta">
+      Generado {{ last_draft_run.finished_at[:16] if last_draft_run.finished_at else '?' }} ·
+      {{ last_draft_run.n_sections_proposed or 0 }} sección(es) modificada(s) sobre {{ last_draft_run.n_sections_total or 0 }} ·
+      latencia {{ '%.0f'|format(last_draft_run.latency_seconds or 0) }}s
+    </p>
+  {% else %}  {# error #}
+    <p><span class="badge badge-no-match">Error al generar</span> {{ (last_draft_run.error or '')|truncate(150) }}</p>
+    <form method="post" action="/opportunities/{{ opp.id }}/draft" class="inline">
+      <button class="primary" type="submit">Reintentar</button>
+    </form>
+  {% endif %}
+</div>
+{% endif %}{# drafter_enabled #}
+
+{% if existing_starters %}
+<div class="card info">
+  <h3>Starter docs ya generados</h3>
+  <table>
+    <thead>
+      <tr><th>Modo</th><th>Generado</th><th>Estado</th><th>Acciones</th></tr>
+    </thead>
+    <tbody>
+      {% for s in existing_starters %}
+      <tr>
+        <td><span class="badge badge-{{ 'recurrent' if 'previous_exact' in s['mode'] else ('analogous' if 'analogous' in s['mode'] else 'new') }}">{{ s['mode'] }}</span></td>
+        <td class="meta">{{ s['generated_at'][:16] }}</td>
+        <td><span class="badge badge-{{ s['status'] }}">{{ s['status'] }}</span></td>
+        <td class="row">
+          <a class="btn" href="/starters/{{ s['id'] }}/download">Descargar</a>
+          {% if s['status'] != 'presented' %}
+          <form method="post" action="/starters/{{ s['id'] }}/mark" class="inline">
+            <input type="hidden" name="status" value="presented">
+            <button class="primary" type="submit">Marcar presentada</button>
+          </form>
+          {% endif %}
+          {% if s['status'] != 'discarded' %}
+          <form method="post" action="/starters/{{ s['id'] }}/mark" class="inline">
+            <input type="hidden" name="status" value="discarded">
+            <button class="danger" type="submit">Descartar</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if starter_enabled %}
+<h2>Generar starter doc</h2>
+
+{% if opp.triaging_status == 'ignored' %}
+  <p class="hint">La opportunity está descartada. Cambia el estado para generar starter.</p>
+
+{% elif diff_summary and diff_summary.has_changes %}
+  <div class="card warn">
+    <h3>Cambios respecto a la convocatoria anterior</h3>
+    <pre>{{ diff_summary.summary_human }}</pre>
+  </div>
+{% endif %}
+
+{# Selector de base si hay candidatos del corpus #}
+{% if base_candidates %}
+<form method="post" action="/opportunities/{{ opp.id }}/build-starter">
+  <h3>Paso 1 — Elige una solicitud pasada como base</h3>
+  <p class="hint">El sistema clonará la base seleccionada y solo modificará las secciones que marques en el paso 2.</p>
+  <div>
+    {% for c in base_candidates %}
+    <label class="card">
+      <input type="radio" name="base_document_id" value="{{ c.document_id }}" {% if loop.first %}checked{% endif %}>
+      <strong>{{ c.title or '(sin título)' }}</strong>
+      <span class="small">· {{ c.year or '?' }} · {{ c.organism or '—' }} · score {{ '%.2f'|format(c.score) }} · {{ c.n_matching_chunks }} chunk(s)</span>
+    </label>
+    {% endfor %}
+    <label class="card">
+      <input type="radio" name="base_document_id" value="">
+      <strong>Ninguna sirve →</strong> generar desde outline + referencias granulares
+    </label>
+  </div>
+
+  <h3>Paso 2 — Secciones a reescribir</h3>
+  <p class="hint">Marca las secciones donde Copilot debe redactar. Las no marcadas se conservan literales del documento base.</p>
+  <div class="checkbox-grid">
+    {% for s in section_options %}
+    <label>
+      <input type="checkbox" name="sections" value="{{ s }}">
+      {{ section_display[s] }}
+    </label>
+    {% endfor %}
+  </div>
+
+  {# Si la usuaria seleccionó "Ninguna sirve" → outline mode → ofrecemos seleccionar referencias granulares #}
+  {% if section_hits %}
+  <details style="margin: 12px 0;">
+    <summary class="hint">Modo outline (sin base): refs granulares por sección — opcional, solo aplica si arriba elegiste "Ninguna sirve"</summary>
+    <p class="hint">Marca qué fragmentos del corpus quieres incrustar como referencia en cada sección del outline. Si dejas todo desmarcado, el sistema usa el top-K por defecto.</p>
+    {% for sh in section_hits %}
+      <h4>{{ section_display[sh.section] }}</h4>
+      {% for hit in sh.hits %}
+      <label class="reference-snippet" style="display:block; cursor:pointer;">
+        <input type="checkbox" name="reference_chunks" value="{{ hit.chunk_id }}">
+        <span class="cite">[{{ hit.document_year or '?' }} · {{ hit.document_title or hit.document_id }}]</span>
+        {{ hit.text[:240] }}{% if hit.text|length > 240 %}…{% endif %}
+      </label>
+      {% endfor %}
+    {% endfor %}
+  </details>
+  {% endif %}
+
+  <input type="hidden" name="recurrent" value="{{ '1' if opp.is_recurrent else '0' }}">
+  <button class="primary" type="submit">Generar starter doc</button>
+</form>
+
+{% else %}
+{# Sin corpus indexado — solo modo outline #}
+<form method="post" action="/opportunities/{{ opp.id }}/build-starter">
+  <input type="hidden" name="base_document_id" value="">
+  <input type="hidden" name="recurrent" value="0">
+  <p class="hint">No hay solicitudes pasadas indexadas en el corpus. Se generará un starter desde outline genérico.</p>
+  <h3>Secciones del outline</h3>
+  <div class="checkbox-grid">
+    {% for s in section_options %}
+    <label>
+      <input type="checkbox" name="sections" value="{{ s }}" {% if s in default_sections %}checked{% endif %}>
+      {{ section_display[s] }}
+    </label>
+    {% endfor %}
+  </div>
+  <p class="hint">Sube memorias previas (DOCX/PDF) a la carpeta del corpus para que el sistema pueda sugerir bases en futuras convocatorias.</p>
+  <button class="primary" type="submit">Generar starter doc</button>
+</form>
+{% endif %}
+{% endif %}{# starter_enabled #}
+
+{% endblock %}

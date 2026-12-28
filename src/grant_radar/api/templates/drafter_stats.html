@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Drafter stats — GrantRadar{% endblock %}
+{% block content %}
+
+<p class="meta"><a href="/">← Volver al listado</a></p>
+
+<h1>Drafter — calidad y telemetría</h1>
+
+{# 1. KPIs cards #}
+<div class="row" style="gap: 16px; flex-wrap: wrap; margin: 16px 0;">
+  <div class="card" style="min-width: 180px;">
+    <div class="meta">Borradores generados</div>
+    <div style="font-size: 28px; font-weight: 600;">{{ metrics.total_drafts_generated }}</div>
+  </div>
+  <div class="card" style="min-width: 180px;">
+    <div class="meta">Finalizados (con outcomes)</div>
+    <div style="font-size: 28px; font-weight: 600;">{{ metrics.total_drafts_finalized }}</div>
+  </div>
+  <div class="card" style="min-width: 180px;">
+    <div class="meta">Mediana ratio overall</div>
+    <div style="font-size: 28px; font-weight: 600;">
+      {% if metrics.ratio_overall.p50 is not none %}{{ "%.2f"|format(metrics.ratio_overall.p50) }}{% else %}—{% endif %}
+    </div>
+    <div class="meta">
+      p25 {{ "%.2f"|format(metrics.ratio_overall.p25) if metrics.ratio_overall.p25 is not none else '—' }} ·
+      p75 {{ "%.2f"|format(metrics.ratio_overall.p75) if metrics.ratio_overall.p75 is not none else '—' }}
+    </div>
+  </div>
+  <div class="card" style="min-width: 180px;">
+    <div class="meta">Latencia media</div>
+    <div style="font-size: 28px; font-weight: 600;">
+      {% if metrics.avg_latency_seconds is not none %}{{ "%.0f"|format(metrics.avg_latency_seconds) }}s{% else %}—{% endif %}
+    </div>
+  </div>
+</div>
+
+{# 2. Distribución por SectionLabel #}
+<h2>Por sección semántica</h2>
+{% if metrics.by_section_label %}
+<table>
+  <thead>
+    <tr>
+      <th>Sección</th>
+      <th>N</th>
+      <th>Mediana ratio</th>
+      <th>Distribución (p25 ░ p50 ▓ p75 █)</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for label, stats in metrics.by_section_label.items() %}
+    <tr style="font-family: monospace;">
+      <td>{{ label }}</td>
+      <td>{{ stats.n }}</td>
+      <td>{% if stats.p50 is not none %}{{ "%.2f"|format(stats.p50) }}{% else %}—{% endif %}</td>
+      <td>
+        {%- set p25 = (stats.p25 if stats.p25 is not none else stats.mean_ratio) -%}
+        {%- set p50 = (stats.p50 if stats.p50 is not none else stats.mean_ratio) -%}
+        {%- set p75 = (stats.p75 if stats.p75 is not none else stats.mean_ratio) -%}
+        {{ "·" * (p25 * 30)|int }}{{ "░" * ((p50 - p25) * 30)|int }}{{ "▓" * ((p75 - p50) * 30)|int }}{{ "█" * ((1.0 - p75) * 30)|int }}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p class="hint">Aún no hay propuestas con outcome detectado. Genera y finaliza algunos borradores.</p>
+{% endif %}
+
+{# 3. Top organisms #}
+<h2>Por organismo (top-10, n≥3)</h2>
+{% if metrics.by_organism_top %}
+<table>
+  <thead>
+    <tr>
+      <th>Organismo</th>
+      <th>N propuestas</th>
+      <th>Mean ratio</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for org in metrics.by_organism_top %}
+    <tr>
+      <td>{{ org.organism }}</td>
+      <td>{{ org.n }}</td>
+      <td>{{ "%.2f"|format(org.mean_ratio) }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p class="hint">No hay organismos con n≥3 todavía.</p>
+{% endif %}
+
+{# 4. Últimos 30 draft_runs #}
+<h2>Últimos 30 borradores</h2>
+{% if recent_runs %}
+<table>
+  <thead>
+    <tr>
+      <th>Run</th>
+      <th>Convocatoria</th>
+      <th>Organismo</th>
+      <th>Status</th>
+      <th>Conf.</th>
+      <th>Cambios</th>
+      <th>Latencia</th>
+      <th>Fecha</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for r in recent_runs %}
+    <tr>
+      <td class="meta">#{{ r.id }}</td>
+      <td><a href="/opportunities/{{ r.opp_id }}">{{ (r.opp_title or 'opp ' ~ r.opp_id)|truncate(50) }}</a></td>
+      <td class="meta">{{ (r.opp_organism or '—')|truncate(30) }}</td>
+      <td><span class="badge badge-{{ r.status }}">{{ r.status }}</span></td>
+      <td class="meta">{{ r.base_doc_confidence or '—' }}</td>
+      <td class="meta">
+        {% if r.n_sections_proposed is not none %}{{ r.n_sections_proposed }}/{{ r.n_sections_total }}{% else %}—{% endif %}
+      </td>
+      <td class="meta">{% if r.latency_seconds %}{{ "%.0f"|format(r.latency_seconds) }}s{% else %}—{% endif %}</td>
+      <td class="meta">{{ r.started_at[:16] }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p class="hint">No hay borradores generados todavía.</p>
+{% endif %}
+
+{% endblock %}

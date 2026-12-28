@@ -1,0 +1,114 @@
+# Watchers de financiadores privados recurrentes (taxonomía del corpus, §5).
+#
+# Estos convocantes no publican en ningún boletín ni en BDNS: solo en su propia
+# web. Buscarlos a diario en Tavily gastaba cuota para redescubrir siempre lo
+# mismo. En su lugar se vigila su página de convocatorias: se descarga, se
+# extrae el texto principal, se hashea y solo cuando el hash CAMBIA se emite
+# una oportunidad hacia el gate.
+#
+# `url` debe apuntar a la página que lista convocatorias, no a la home
+# corporativa: cuanto más estable sea el resto de la página, menos falsos
+# cambios. Si la entidad publica RSS, ponerlo en `rss` y sus entradas nuevas
+# entran directamente sin diff de página.
+#
+# IMPORTANTE: esta URL es una SEMILLA, no una garantía. Las convocatorias
+# cambian de dirección entre ediciones (dos de las URLs de esta lista ya
+# estaban muertas el día que se escribió). Por eso el watcher se verifica solo:
+# si falla dos runs seguidos o lleva más de 200 días sin cambiar, se re-localiza
+# por búsqueda acotada a su dominio y la URL efectiva pasa a vivir en
+# `watcher_state.resolved_url`, que manda sobre lo que ponga aquí. Editar este
+# fichero solo cambia el punto de partida.
+
+watchers:
+  # WAF Cloudflare, bloqueo duro («Sorry, you have been blocked»): 403 incluso
+  # en /robots.txt, así que no hay forma de saber siquiera qué permitirían.
+  # Re-verificado 2026-08-13: sigue igual. No se falsea el cliente para
+  # saltarlo. OJO: el comentario que había aquí decía que «queda cubierta por
+  # el search semanal», y eso es lo que la auditoría desmintió — para este
+  # convocante el search NO es refuerzo, es el único canal, con seis días
+  # ciegos por semana. Queda deshabilitado y descubierto; la decisión sobre la
+  # cadencia del search está medida en docs/hallazgo-9-cobertura.md.
+  - key: caixa-social
+    nombre: Fundación "la Caixa"
+    url: https://fundacionlacaixa.org/es/convocatorias
+    enabled: false
+
+  - key: fundacion-iberdrola-social
+    nombre: Fundación Iberdrola España
+    url: https://www.fundacioniberdrolaespana.org/programa-social/
+    enabled: true
+
+  - key: fundacion-ibercaja
+    nombre: Fundación Ibercaja
+    url: https://www.fundacionibercaja.es/convocatorias
+    enabled: true
+
+  # WAF Cloudflare, reto JS interstitial («Just a moment…»): 403 a cualquier
+  # cliente que no ejecute JavaScript, /robots.txt incluido. Re-verificado
+  # 2026-08-13: sigue igual. Resolverlo requeriría un navegador headless, que
+  # es circunvenir un control anti-bot igual que falsear el user-agent, así que
+  # no se hace sin que lo decida una persona. Mismo aviso que en caixa-social:
+  # el search semanal NO cubre esto, solo lo roza un día de cada siete.
+  - key: fundacion-mutua-madrilena
+    nombre: Fundación Mutua Madrileña
+    url: https://www.fundacionmutua.es/accion-social/convocatoria-de-ayudas/
+    enabled: false
+
+  - key: fundacion-montemadrid
+    nombre: Fundación Montemadrid
+    url: https://www.fundacionmontemadrid.es/convocatorias/
+    enabled: true
+
+  # Añadido tras el hallazgo 9 de la auditoría (13/08/2026): MAPFRE no tenía
+  # watcher y el search semanal se dejó «Ayudas al empleo ACCEDEMOS 2026»
+  # (cierre 30/09/2026), la única pérdida real medida del barrido.
+  #
+  # La URL apunta al ÍNDICE de convocatorias, no a una convocatoria concreta:
+  # el índice lista las dos abiertas —«Ayudas a la contratación» (Accedemos) y
+  # la «XVIII convocatoria de Ayudas a Proyectos Sociales»— así que una nueva
+  # edición mueve el hash. Verificado el 13/08/2026 con el UA del propio
+  # proyecto: 200, `extract_main_text` saca 2.007 caracteres (el mínimo son
+  # 200) y las dos convocatorias aparecen en ese texto; dos descargas separadas
+  # dan hash idéntico, así que no va a disparar falsas alarmas diarias. Su
+  # robots.txt no prohíbe esta ruta (solo bloquea URLs con query string).
+  #
+  # Lo que este watcher NO hace: rescatar Accedemos. La primera pasada solo
+  # toma la foto de referencia (`watchers.baseline`), y Accedemos ya está en
+  # esa foto. Da cobertura de la siguiente edición en adelante; la convocatoria
+  # abierta hoy hay que meterla a mano.
+  - key: fundacion-mapfre
+    nombre: Fundación MAPFRE
+    url: https://www.fundacionmapfre.org/premios-ayudas/convocatorias/
+    enabled: true
+
+  - key: fundacion-once
+    nombre: Fundación ONCE
+    url: https://www.fundaciononce.es/es/convocatorias-de-ayudas
+    enabled: true
+
+  - key: santander-ayuda
+    nombre: Fundación Banco Santander
+    url: https://www.fundacionbancosantander.com/es/accion-social
+    enabled: true
+
+  # fundacioneroski.es solo resuelve por IPv6 y el server no lo tiene: se usa
+  # la sección de la web corporativa, que sí responde por IPv4.
+  - key: eroski-centimos-solidarios
+    nombre: Fundación EROSKI
+    url: https://www.eroski.es/fundacion-eroski/
+    enabled: true
+
+  # Gate anti-bot propio («Please enable JS and disable any ad blocker»): 403.
+  # Su /robots.txt sí es legible y NO prohíbe /fundacion — lo que bloquea es el
+  # WAF, no la política del sitio. Re-verificado 2026-08-13: sigue igual. Mismo
+  # criterio que los otros dos: sin navegador headless no hay acceso, y eso no
+  # se decide desde aquí.
+  - key: leroy-merlin-social
+    nombre: Fundación Leroy Merlin
+    url: https://www.leroymerlin.es/fundacion
+    enabled: false
+
+  - key: fundacion-probitas
+    nombre: Fundación Probitas
+    url: https://www.fundacionprobitas.org/es/-/convocatoria-local
+    enabled: true
