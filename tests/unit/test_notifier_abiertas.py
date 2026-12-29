@@ -196,6 +196,19 @@ class TestAsunto:
             "[GrantRadar] ⏰ 1 abierta(s) cierra(n) en 2 días — sin novedades hoy"
         )
 
+    def test_cuenta_solo_las_del_primer_dia(self) -> None:
+        """El correo del 29/12/2026: decía «6 abiertas cierran en 1 día» y eran dos."""
+        fechas = ["2026-08-17", "2026-08-17", "2026-08-18", "2026-08-19", "2026-08-22", "2026-08-23"]
+        groups = group_open([_item(f"{i}", f) for i, f in enumerate(fechas)], today=TODAY)
+        assert subject_for_open_only(groups) == (
+            "[GrantRadar] ⏰ 2 abierta(s) cierra(n) en 1 día y 4 más esta semana — "
+            "sin novedades hoy"
+        )
+
+    def test_lo_que_cierra_hoy_se_lee_bien(self) -> None:
+        groups = group_open([_item("hoy", "2026-08-16")], today=TODAY)
+        assert "1 abierta(s) cierra(n) hoy — " in subject_for_open_only(groups)
+
 
 class TestNoRompeElCorreoDeNovedades:
     def test_sin_abiertas_el_correo_sale_igual_que_antes(self) -> None:

@@ -111,18 +111,13 @@ class EmailGroups:
     vencidas: list[dict[str, Any]]
 
     @property
-    def urgentes(self) -> int:
-        return sum(1 for o in self.con_plazo if o.get("urgency") in ("hoy", "urgente"))
+    def inminentes(self) -> list[dict[str, Any]]:
+        """Las que cierran en 7 días o menos, como en `OpenGroups`."""
+        return [o for o in self.con_plazo if o.get("urgency") in ("hoy", "urgente")]
 
     @property
     def total(self) -> int:
         return len(self.con_plazo) + len(self.sin_plazo) + len(self.vencidas)
-
-    @property
-    def dias_mas_urgente(self) -> int | None:
-        if not self.con_plazo:
-            return None
-        return self.con_plazo[0].get("days_left")
 
 
 def _deadline_of(item: dict[str, Any]) -> date | None:
@@ -273,16 +268,6 @@ class OpenGroups:
     def total(self) -> int:
         return self.con_fecha + len(self.sin_fecha) + len(self.suelo_rebasado)
 
-    @property
-    def urgentes(self) -> int:
-        return len(self.inminentes)
-
-    @property
-    def dias_mas_urgente(self) -> int | None:
-        if not self.inminentes:
-            return None
-        return self.inminentes[0].get("days_left")
-
 
 def group_open(items: list[dict[str, Any]], *, today: date) -> OpenGroups:
     """Reparte la sección de abiertas en los cuatro tramos.
@@ -366,7 +351,7 @@ def group_open(items: list[dict[str, Any]], *, today: date) -> OpenGroups:
 
 SUBJECT_NEW: Final[str] = "[GrantRadar] {n} nueva(s) convocatoria(s) detectada(s)"
 SUBJECT_NEW_URGENT: Final[str] = (
-    "[GrantRadar] ⏰ {u} cierra(n) en {dias} — {n} convocatoria(s) nueva(s)"
+    "[GrantRadar] ⏰ {u} cierra(n) {cuando} — {n} convocatoria(s) nueva(s)"
 )
 SUBJECT_NEW_MIXED: Final[str] = (
     "[GrantRadar] {n} nueva(s): {c} con plazo, {s} sin confirmar"
@@ -379,6 +364,21 @@ SUBJECT_NEW_MIXED_VENCIDAS: Final[str] = (
 )
 
 
+def _primer_cierre(inminentes: list[dict[str, Any]]) -> tuple[int, str]:
+    """Cuántas cierran el primer día, y cuándo es, para el asunto.
+
+    El recuento es solo de ese día y las demás de la semana van aparte. Hasta el
+    29/12/2026 se contaban juntas, y dos que cerraban al día siguiente con otras
+    cuatro a lo largo de la semana salían como «6 cierran en 1 día».
+    """
+    dias = min(int(o["days_left"]) for o in inminentes)
+    primeras = sum(1 for o in inminentes if o["days_left"] == dias)
+    cuando = "hoy" if dias == 0 else "en 1 día" if dias == 1 else f"en {dias} días"
+    if resto := len(inminentes) - primeras:
+        cuando += f" y {resto} más esta semana"
+    return primeras, cuando
+
+
 def subject_for(groups: EmailGroups) -> str:
     """Asunto que dice lo que hay que saber sin abrir el correo.
 
@@ -386,9 +386,9 @@ def subject_for(groups: EmailGroups) -> str:
     convocatorias nuevas» en vez de un recuento plano.
     """
     total = groups.total
-    if groups.urgentes:
-        dias = _dias_texto(groups.dias_mas_urgente)
-        return SUBJECT_NEW_URGENT.format(u=groups.urgentes, dias=dias, n=total)
+    if groups.inminentes:
+        primeras, cuando = _primer_cierre(groups.inminentes)
+        return SUBJECT_NEW_URGENT.format(u=primeras, cuando=cuando, n=total)
     if groups.con_plazo and groups.sin_plazo:
         if groups.vencidas:
             return SUBJECT_NEW_MIXED_VENCIDAS.format(
@@ -411,21 +411,13 @@ SUBJECT_OPEN_ONLY: Final[str] = (
     "[GrantRadar] Sin novedades — {n} abierta(s) sin decidir"
 )
 SUBJECT_OPEN_ONLY_URGENT: Final[str] = (
-    "[GrantRadar] ⏰ {u} abierta(s) cierra(n) en {dias} — sin novedades hoy"
+    "[GrantRadar] ⏰ {u} abierta(s) cierra(n) {cuando} — sin novedades hoy"
 )
 
 
 # El segundo correo de la mañana lleva el asunto de siempre más esto. Sin ello,
 # dos correos el mismo día con «3 nueva(s)» parecen un envío repetido.
 SUBJECT_RETRY_SUFFIX: Final[str] = " · repaso de la mañana"
-
-
-def _dias_texto(remaining: int | None) -> str:
-    return (
-        "hoy" if remaining == 0
-        else "1 día" if remaining == 1
-        else f"{remaining} días"
-    )
 
 
 def subject_for_open_only(groups: OpenGroups) -> str:
@@ -436,9 +428,8 @@ def subject_for_open_only(groups: OpenGroups) -> str:
     lleva días descubierta y vence pasado mañana.
     """
     if groups.inminentes:
-        return SUBJECT_OPEN_ONLY_URGENT.format(
-            u=groups.urgentes, dias=_dias_texto(groups.dias_mas_urgente)
-        )
+        primeras, cuando = _primer_cierre(groups.inminentes)
+        return SUBJECT_OPEN_ONLY_URGENT.format(u=primeras, cuando=cuando)
     return SUBJECT_OPEN_ONLY.format(n=groups.total)
 
 

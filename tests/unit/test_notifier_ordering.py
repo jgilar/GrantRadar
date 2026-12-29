@@ -116,6 +116,23 @@ class TestSubject:
         assert "⏰" in subject
         assert "1 día" in subject
 
+    def test_cuenta_solo_las_del_primer_dia(self) -> None:
+        fechas = ["2026-08-12", "2026-08-12", "2026-08-13", "2026-08-18", "2026-12-01"]
+        groups = group_opportunities(
+            _with_urgency([_item(f, f) for f in fechas]), today=TODAY
+        )
+        assert subject_for(groups) == (
+            "[GrantRadar] ⏰ 2 cierra(n) en 1 día y 2 más esta semana — "
+            "5 convocatoria(s) nueva(s)"
+        )
+
+    def test_una_aproximada_ya_pasada_no_pone_los_dias(self) -> None:
+        """Se ordena la primera, y el asunto decía «cierra(n) en -3 días»."""
+        items = _with_urgency([_item("pasada", "2026-08-08"), _item("firme", "2026-08-13")])
+        items[0]["deadline_es_suelo"] = True
+        subject = subject_for(group_opportunities(items, today=TODAY))
+        assert "⏰ 1 cierra(n) en 2 días — 2 convocatoria(s)" in subject
+
     def test_mezcla_sin_urgencia(self) -> None:
         groups = group_opportunities(
             _with_urgency([_item("a", "2026-12-01"), _item("b", None)]), today=TODAY
@@ -149,7 +166,7 @@ class TestIncidente20260810:
     def test_la_urgente_abre_el_correo(self) -> None:
         groups = group_opportunities(self._items(), today=TODAY)
         assert groups.con_plazo[0]["title"] == "VENCE MAÑANA"
-        assert groups.urgentes == 1
+        assert len(groups.inminentes) == 1
 
     def test_el_asunto_lo_avisa(self) -> None:
         subject = subject_for(group_opportunities(self._items(), today=TODAY))
