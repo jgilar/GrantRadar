@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from grant_radar.config.settings import tracker_yaml_path
+from grant_radar.config.settings import PROJECT_ROOT, tracker_yaml_path
 from grant_radar.crawler.base import Opportunity
 from grant_radar.recurrence.classifier import TRACKER_MIN_SCORE
 from grant_radar.tracker.recurring import best_match, load_tracker_entries
@@ -42,6 +42,11 @@ class TestYamlInvariants:
     def test_covers_taxonomy(self, entries) -> None:
         if tracker_yaml_path().name == "tracker.example.yaml":
             pytest.skip("solo aplica al tracker propio, no al de ejemplo")
+        # El mínimo sale de la taxonomía de la entidad, que no se publica. Sin
+        # ella no hay nada que cubrir: es un clon con el ejemplo copiado a
+        # `tracker.yaml`, como pide el README, o el tracker de otra organización.
+        if not (PROJECT_ROOT / "docs" / "taxonomia-corpus.md").exists():
+            pytest.skip("solo aplica donde está la taxonomía de la entidad")
         # La taxonomía identifica ~30 líneas recurrentes activas + watchers.
         assert len(entries) >= 30
         assert sum(1 for e in entries if e.enabled) >= 25

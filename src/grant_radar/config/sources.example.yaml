@@ -1,4 +1,7 @@
-# Fuentes de descubrimiento. Editable sin tocar código.
+# Fuentes de descubrimiento. Es un EJEMPLO: cópialo a sources.yaml, que no se
+# versiona, y pon las búsquedas de tu entidad. Mientras no exista, se usa este y
+# se avisa en el log. Las búsquedas dicen a qué se dedica la entidad, y por eso
+# las reales no se publican.
 
 # === BOE ===
 # El crawler descarga el sumario diario y filtra entradas que matcheen estas keywords.
@@ -55,8 +58,6 @@ boe:
 #     negativo caro. Ojo al PRIMER run tras el cambio: se encuentra el volumen
 #     acumulado y sí truncará; se ve en el log como `gate.escalate.truncado`.
 #
-# El análisis completo, en docs/hallazgo-9-cobertura.md.
-#
 # Los nombres de fundaciones/empresas son convocantes PÚBLICOS — la regla RGPD
 # prohíbe datos de la ONG y de su corpus (nombre, CIF, beneficiarios), no el
 # nombre público de quien convoca (test_rgpd_invariant.py lo verifica).
@@ -81,7 +82,7 @@ tavily:
     # OJO — esta query SOLA no habría salvado Accedemos: sí lo devuelve, pero
     # el prefiltro lo tira («No matchea ningún tema del perfil ONG») porque
     # `themes` de ong_profile.yaml no tiene «empleo» ni «contratación», solo
-    # «inserción laboral» y «empleabilidad». Ver docs/hallazgo-9-cobertura.md.
+    # «inserción laboral» y «empleabilidad».
     - "ayudas empleo inserción laboral entidades sociales convocatoria España"
   # Topic Tavily (general | news). News para reaperturas recientes.
   topic: "general"

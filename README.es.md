@@ -6,7 +6,7 @@ Sistema para una técnica de captación de fondos de una ONG española. Detecta 
 
 Está hecho para una entidad de Castilla-La Mancha.
 
-> **Estado:** en producción, corre cada noche. La redacción de borradores está implementada pero apagada por defecto. Ver [AGENTS.md](./AGENTS.md) para el encargo original.
+> **Estado:** en producción, corre cada noche. La redacción de borradores es experimental: está escrita y probada solo con un modelo simulado, nunca se ha usado en producción y está apagada. Ver [AGENTS.md](./AGENTS.md) para el encargo original.
 
 ## Arquitectura del descubrimiento
 
@@ -42,7 +42,8 @@ la URL efectiva queda en `watcher_state.resolved_url`. Un watcher roto se nota, 
 **El gate.** El pre-filtro descarta sin coste lo que es objetivamente descartable (redes
 sociales, material de años pasados, dominios oficiales de otras comunidades, temas fuera de
 perfil). Lo que sobrevive se evalúa **siempre en lotes** de 6-18 items por llamada, nunca uno
-por request: la cuota free se mide en requests/día, no en tokens. Cada item recibe un veredicto
+por request: la cuota free limita las requests al día, y el tamaño del lote lo marca el tope de
+tokens por minuto de cada proveedor. Cada item recibe un veredicto
 estructurado (`gate/schema.py::GateVerdict`) y solo se notifica lo que es convocatoria abierta
 **y** elegible para entidades sin ánimo de lucro **y** del territorio **y** con plazo vigente.
 Las noticias que mencionan ayudas van a una sección aparte de "pistas". Los casos frontera se
@@ -61,8 +62,6 @@ Una revisión de los resultados nocturnos en diciembre de 2026 encontró tres pr
 - **Las convocatorias sin evaluar no se volvían a mirar.** Ahora se reintentan esa misma mañana y la noche siguiente, y el correo dice cuántas quedan pendientes.
 - **Había plazos equivocados.** El registro a veces reparte el plazo en dos casillas y solo se leía una, y las fechas aproximadas no se revisaban nunca. Ahora se leen las dos y las aproximadas se revisan cada noche.
 
-Las incidencias anteriores están escritas en [`docs/`](./docs).
-
 Hecho con asistentes de IA para programar. Yo pongo los requisitos, decido qué se cambia y compruebo el resultado con los tests y en el sistema en marcha.
 
 ## Pre-requisitos
@@ -71,6 +70,7 @@ Hecho con asistentes de IA para programar. Yo pongo los requisitos, decido qué 
 - `uv` (https://docs.astral.sh/uv/)
 - Cuenta SMTP (Gmail con app password recomendado)
 - API key Tavily (tier gratis 1k/mes en https://tavily.com)
+- Al menos una API key de modelo, de la capa gratuita: Gemini o Groq
 
 ## Setup
 
@@ -79,12 +79,14 @@ git clone https://github.com/jgilar/GrantRadar.git && cd GrantRadar
 cp .env.example .env
 cp src/grant_radar/config/ong_profile.example.yaml src/grant_radar/config/ong_profile.yaml
 cp src/grant_radar/config/tracker.example.yaml src/grant_radar/config/tracker.yaml
-# Edita .env con SMTP_*, TAVILY_API_KEY, NOTIFY_TO
-uv sync
+cp src/grant_radar/config/sources.example.yaml src/grant_radar/config/sources.yaml
+# Edita .env: GRANT_SMTP_*, GRANT_NOTIFY_TO, GRANT_TAVILY_API_KEY y una clave de
+# modelo (GRANT_GEMINI_API_KEY o GRANT_GROQ_API_KEY)
+uv sync --extra dev
 uv run grant-radar init-db
 ```
 
-Los dos YAML copiados no se versionan: adapta `ong_profile.yaml` con los datos reales de la ONG (temas, ámbito territorial, rango de importes, exclusiones).
+Los tres YAML copiados no se versionan, porque dicen a qué se dedica la entidad: su perfil (`ong_profile.yaml`: temas, ámbito territorial, rango de importes, exclusiones), las convocatorias que pide cada año (`tracker.yaml`) y sus búsquedas web (`sources.yaml`). Los ejemplos son de una entidad inventada.
 
 ## Comandos disponibles
 
@@ -110,7 +112,7 @@ uv run grant-radar docm-backfill --desde 2026-06-01 --hasta 2026-06-30
 # Pipeline completo (descubre, pre-filtra, evalúa, persiste, notifica)
 uv run grant-radar run-once
 uv run grant-radar run-once --no-notify       # solo persistir
-uv run grant-radar run-once --dry-run         # ni persiste ni notifica
+uv run grant-radar run-once --dry-run         # ni persiste ni notifica (necesita una clave de modelo)
 uv run grant-radar run-once --search          # fuerza el search web (cadencia: GRANT_SEARCH_DAYS)
 
 # Re-evalúa lo que ya está en la DB con el pipeline actual. NUNCA envía correo:
@@ -145,7 +147,7 @@ src/grant_radar/
 ├── enrichment/            # cascada de providers LLM (agnóstica al proveedor)
 ├── deadline/              # plazos: registro, diario oficial, bases y respaldo LLM
 ├── recurrence/, tracker/  # convocatorias que se repiten cada año
-├── corpus/, drafter/, starter/  # memorias previas y borradores (off por defecto)
+├── corpus/, drafter/, starter/  # memorias previas y borradores (experimental, apagado)
 ├── storage/               # SQLite WAL + migrations + repos
 ├── scheduler/             # tareas nocturnas (APScheduler)
 ├── api/                   # panel web (FastAPI + htmx)
@@ -158,6 +160,7 @@ src/grant_radar/
 Diseño *local-first* desde el primer milestone:
 - El corpus de memorias previas no sale de la máquina.
 - Las queries a Tavily son **plantillas YAML genéricas** — nunca construidas desde el contenido del corpus. Test en `tests/unit/test_rgpd_invariant.py` lo verifica.
+- Lo que sí sale: cada petición a los proveedores de modelos lleva un perfil de la entidad sin su nombre (ámbito, temas y rango de importes) junto a los datos públicos de cada convocatoria. El mismo test comprueba que ni el nombre ni el CIF van en ese perfil.
 
 ## Despliegue en producción (Oracle Cloud, ARM64)
 
@@ -166,13 +169,13 @@ Diseño *local-first* desde el primer milestone:
 `deploy.sh` detecta el SO y soporta las dos familias: **Debian/Ubuntu** (apt + ufw) y
 **Oracle Linux / RHEL** (dnf + firewalld). El servidor de producción usa
 Oracle Linux (alias SSH `grant-radar`); Docker CE se instala desde el
-repo oficial `linux/centos/10`.
+repo oficial `linux/centos`.
 
 ### Pre-requisitos en el host
 
 - Acceso SSH como usuario con `sudo`.
 - Conexión saliente a internet (pull de imágenes + pings al BOE / Tavily).
-- (Opcional) Tailscale, para publicar el panel con Funnel: ver [docs/dashboard-access.md](./docs/dashboard-access.md).
+- (Opcional) Tailscale, para publicar el panel con Funnel (`sudo tailscale funnel --bg 8000`). Su URL va en `GRANT_DASHBOARD_BASE_URL`, y entonces `GRANT_API_TOKEN` es obligatorio: sin contraseña el panel responde 503.
 
 ### Deploy en 4 pasos (~5 minutos)
 
@@ -199,7 +202,7 @@ ssh grant-radar 'cd /opt/grant-radar && sudo bash scripts/deploy.sh'
 El script `deploy.sh` es idempotente — puedes ejecutarlo otra vez para re-aplicar cambios. Hace todo lo siguiente sin pedirte nada:
 
 1. Instala Docker engine + compose plugin (oficial, repo Docker).
-2. Crea swap de 2 GB como red de seguridad (el servidor no la trae por defecto).
+2. Crea swap de 2 GB como red de seguridad, si el servidor no tiene ya.
 3. Configura `ufw` con SSH allow + deny incoming. La API queda en `127.0.0.1:8000`; el panel se publica aparte con Tailscale Funnel.
 4. Crea los directorios persistentes con permisos correctos.
 5. Instala la systemd unit (`grant-radar.service`).
@@ -276,8 +279,7 @@ docker compose run --rm app python -m grant_radar.cli run-once
 systemctl restart grant-radar
 systemctl stop grant-radar
 
-# Update tras git pull
-cd /opt/grant-radar && git pull && docker compose build && systemctl restart grant-radar
+# Actualizar: desde el PC de dev, con ./scripts/sync-to-oracle.sh --build
 ```
 
 ### Ejecución periódica — la hace el scheduler, NO cron
@@ -300,8 +302,8 @@ Comprueba que está vivo con `curl http://127.0.0.1:8000/health` → `scheduler_
 
 - `uv.lock` committeado garantiza versiones idénticas dev/prod.
 - `.python-version` pinea Python 3.12 (el `Dockerfile` también).
-- `Dockerfile` usa `uv sync --frozen --no-dev` — falla si `uv.lock` está desactualizado.
-- Imagen base `python:3.12-slim-bookworm` tiene wheels arm64 oficiales para todas las deps.
+- `Dockerfile` usa `uv sync --frozen --no-dev`: instala exactamente lo que fija `uv.lock`.
+- La imagen base es `python:3.12-slim-bookworm`, que existe para arm64.
 
 ## Alcance
 

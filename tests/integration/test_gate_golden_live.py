@@ -9,11 +9,18 @@ El corpus de este test es el ruido REAL del email de sembrado del 2026-08-10 y
 los tres positivos que la usuaria confirmó como convocatorias válidas. Es la
 red de seguridad para tocar el prompt del gate: si un cambio de prompt vuelve
 a dejar pasar un vídeo de YouTube o tumba la convocatoria de EROSKI, salta aquí.
+
+Tres de los casos de ruido nombraban el sector de la entidad y aquí van con el
+tema cambiado. Los originales se leen de `tests/fixtures/golden_privado.yaml`,
+que no se versiona, y se añaden a los de abajo cuando ese fichero existe.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+import yaml
 
 from grant_radar.config.settings import get_settings, load_ong_profile
 from grant_radar.gate.batch import escalate_ambiguous, evaluate
@@ -93,6 +100,13 @@ CASOS: list[tuple[str, str, str, str, bool]] = [
         True,
     ),
 ]
+
+_PRIVADOS = Path(__file__).parents[1] / "fixtures" / "golden_privado.yaml"
+if _PRIVADOS.exists():
+    CASOS += [
+        (c["id"], c["titulo"], c["url"], c["snippet"], bool(c["notificable"]))
+        for c in yaml.safe_load(_PRIVADOS.read_text(encoding="utf-8")) or []
+    ]
 
 
 @pytest.fixture(scope="module")

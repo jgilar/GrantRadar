@@ -72,8 +72,11 @@ def _dedupe_themes(themes: list[str], limit: int = MAX_THEMES_IN_PROMPT) -> list
 
 
 def summarize_profile(profile: dict[str, Any]) -> str:
-    """Resumen semántico del perfil ONG para el system prompt."""
-    ong = profile.get("ong", {}) or {}
+    """Resumen semántico del perfil ONG para el system prompt.
+
+    Describe a la entidad sin nombrarla. Esto sale hacia proveedores externos, y
+    para juzgar el encaje basta con qué es, dónde actúa y a qué se dedica.
+    """
     territory = profile.get("territory", {}) or {}
     amounts = profile.get("amounts", {}) or {}
 
@@ -85,7 +88,6 @@ def summarize_profile(profile: dict[str, Any]) -> str:
     excludes = ", ".join((profile.get("exclude_keywords", []) or [])[:12])
 
     lines = [
-        f"Entidad: {ong.get('name', 'entidad sin ánimo de lucro')}.",
         f"Naturaleza jurídica: {entity_types or 'fundación sin ánimo de lucro'}.",
         f"Ámbito de actuación: {ccaa} (provincias: {provincias}). "
         f"También concurre a convocatorias de ámbito {scopes or 'nacional'}.",

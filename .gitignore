@@ -45,6 +45,8 @@ data/*.log
 docs/taxonomia-corpus.md
 src/grant_radar/config/tracker.yaml
 src/grant_radar/config/ong_profile.yaml
+src/grant_radar/config/sources.yaml
+tests/fixtures/golden_privado.yaml
 
 # IDE
 .idea/

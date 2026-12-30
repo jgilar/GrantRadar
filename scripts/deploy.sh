@@ -220,7 +220,8 @@ print_next_steps() {
        y luego probar:
          cd $INSTALL_DIR && docker compose run --rm app \\
            python -m grant_radar.cli notify-test
-    2. Publicar el panel con Tailscale Funnel: docs/dashboard-access.md
+    2. Publicar el panel con Tailscale Funnel (sudo tailscale funnel --bg 8000)
+       y poner su URL en GRANT_DASHBOARD_BASE_URL, con GRANT_API_TOKEN.
 
   NO programes cron: el scheduler interno (APScheduler, M5) ya lanza el
   discovery diario a las 02:30. Un cron encima duplicaría el gasto de Tavily.

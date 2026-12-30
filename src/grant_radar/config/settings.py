@@ -205,8 +205,8 @@ def load_ong_profile(path: Path | None = None) -> dict[str, Any]:
 
 
 def load_sources(path: Path | None = None) -> dict[str, Any]:
-    """Carga la lista de fuentes (BOE keywords, RSS, fundaciones)."""
-    target = path or CONFIG_DIR / "sources.yaml"
+    """Carga las fuentes y las búsquedas web, o su ejemplo si no hay fichero propio."""
+    target = path or _private_config("sources")
     with target.open("r", encoding="utf-8") as f:
         return yaml.safe_load(f) or {}
 

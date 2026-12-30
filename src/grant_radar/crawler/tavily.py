@@ -45,7 +45,7 @@ _DOMAIN_ORGANISM: dict[str, str] = {
     "igualdad.gob.es": "Ministerio de Igualdad",
     "interior.gob.es": "Ministerio del Interior",
     "aecid.es": "AECID",
-    # Financiadores privados recurrentes del histórico (docs/taxonomia-corpus.md)
+    # Financiadores privados recurrentes del histórico
     "fundacionmutua.es": "Fundación Mutua Madrileña",
     "fundacionmontemadrid.es": "Fundación Montemadrid",
     "fundaciononce.es": "Fundación ONCE",

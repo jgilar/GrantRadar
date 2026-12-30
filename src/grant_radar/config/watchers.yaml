@@ -26,8 +26,7 @@ watchers:
   # saltarlo. OJO: el comentario que había aquí decía que «queda cubierta por
   # el search semanal», y eso es lo que la auditoría desmintió — para este
   # convocante el search NO es refuerzo, es el único canal, con seis días
-  # ciegos por semana. Queda deshabilitado y descubierto; la decisión sobre la
-  # cadencia del search está medida en docs/hallazgo-9-cobertura.md.
+  # ciegos por semana. Queda deshabilitado y descubierto.
   - key: caixa-social
     nombre: Fundación "la Caixa"
     url: https://fundacionlacaixa.org/es/convocatorias

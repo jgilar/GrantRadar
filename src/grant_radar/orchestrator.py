@@ -152,7 +152,7 @@ def _should_run_search(settings: Settings, today: datetime) -> bool:
     —a diario son ~274 créditos/mes de los 1.000 del plan, un 27 %— sino que
     para `caixa-social`, `fundacion-mutua-madrilena` y `leroy-merlin-social`,
     bloqueados por WAF, el search NO es un refuerzo: es su único canal, y
-    semanal les dejaba seis días ciegos. Ver docs/hallazgo-9-cobertura.md.
+    semanal les dejaba seis días ciegos.
 
     Un valor ilegible NO tumba el run y NO apaga el search: se avisa y se corre.
     Es deliberado, y es la única decisión de esta función que no es obvia. Esto

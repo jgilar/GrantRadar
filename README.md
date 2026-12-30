@@ -2,7 +2,7 @@
 
 **English** · [Español](./README.es.md)
 
-A system that finds public and private grants a Spanish nonprofit can actually apply for, works out their real deadlines, and emails a short, ranked list every morning.
+A system that finds public and private grants a Spanish nonprofit can actually apply for, works out their real deadlines, and emails them every morning, most urgent first.
 
 It runs unattended every night on an ARM64 server in Oracle Cloud, using only free-tier LLM APIs.
 
@@ -34,7 +34,7 @@ flowchart LR
 2. **Filter cheaply.** Plain rules drop what is objectively out: other regions, past years, blocked domains, unrelated topics.
 3. **Judge.** An LLM returns a structured verdict per call: is it an open call, can a nonprofit apply, does the territory match, how well does it fit. Borderline cases get a second, deeper pass.
 4. **Date it.** Deadlines come from the registry, the gazette or the terms document, using Spanish working-day rules. Dates that are only a lower bound are labelled as such and rechecked every night.
-5. **Deliver.** An email and a small web panel, sorted by urgency, where a person has the last word.
+5. **Deliver.** An email sorted by urgency, and a small web panel where a person has the last word.
 
 ## Engineering highlights
 
@@ -42,7 +42,7 @@ flowchart LR
 - **Dates are computed by code, not by the model.** When the rules cannot read a deadline, a model may point at the sentence or interpret a registry field, but its answer is only accepted if the quote or the amount is literally in the source, and the date is then recomputed by deterministic code. A date the model gives on its own is used only when no other source has one, and is shown as unconfirmed.
 - **Deterministic first.** Anything a registry field or a rule can answer never reaches a model. That keeps the system cheap, testable and explainable.
 - **Failures are visible.** If the models go down, the email still goes out, says how many calls were left unjudged and when they will be retried.
-- **Privacy by design.** The nonprofit's own documents never leave the machine, and [a test](tests/unit/test_rgpd_invariant.py) checks that its identity never appears in web search queries.
+- **Private documents stay local.** The nonprofit's own documents never leave the machine, and [a test](tests/unit/test_rgpd_invariant.py) checks that its identity appears neither in web search queries nor in the prompts sent to the model providers, which only get an unnamed profile: region, topics and amount range.
 - **Tested.** More than 1,200 tests, which pass with no network access. A separate golden set runs against the real models, for when the prompt changes.
 
 ## Maintenance
@@ -52,8 +52,6 @@ A review of the nightly results in December 2026 found three problems, each fixe
 - **The LLM fallback failed on most nights.** The backup model had been retired by its provider, and batches sized for the primary model did not fit the others. The provider is now chosen before the batch is cut, and each kind of error gets its own response: retry, split the batch, park the provider or drop it.
 - **Calls left unjudged were never looked at again.** They are now retried the same morning and the following night, and the email says how many are pending.
 - **Some deadlines were wrong.** The registry sometimes splits a deadline across two fields and only one was read, and approximate dates were never rechecked. Both fields are read now, and approximate dates are rechecked every night.
-
-Earlier incidents are written up in [`docs/`](./docs).
 
 Built with AI coding assistants. I set the requirements, decide what gets changed and verify the results against the tests and the live system.
 
@@ -70,15 +68,16 @@ git clone https://github.com/jgilar/GrantRadar.git && cd GrantRadar
 cp .env.example .env    # add your own API keys and SMTP settings
 cp src/grant_radar/config/ong_profile.example.yaml src/grant_radar/config/ong_profile.yaml
 cp src/grant_radar/config/tracker.example.yaml src/grant_radar/config/tracker.yaml
+cp src/grant_radar/config/sources.example.yaml src/grant_radar/config/sources.yaml
 uv sync --extra dev
 uv run grant-radar init-db
 
 uv run grant-radar crawl --source bdns     # read-only: prints what it finds
-uv run grant-radar run-once --dry-run      # full pipeline: saves and sends nothing
+uv run grant-radar run-once --dry-run      # full pipeline: saves and sends nothing (needs an LLM API key)
 uv run grant-radar serve --port 8000       # web panel
 ```
 
-The two copied YAML files describe the organisation and stay out of version control. The examples use a fictional one.
+The three copied YAML files describe the organisation (its profile, the calls it applies to every year and its web searches) and stay out of version control. The examples use a fictional one.
 
 ```bash
 uv run pytest tests/ -q
@@ -95,9 +94,9 @@ uv run ruff check src/ tests/
 | `deadline/` | Deadline extraction and working-day arithmetic |
 | `notifier/`, `api/` | Email and web panel |
 | `scheduler/` | Nightly jobs |
-| `corpus/`, `drafter/` | Local document index and draft generation (off by default) |
+| `corpus/`, `drafter/` | Local document index and draft generation (experimental: tested only against a mocked model, never used in production, off) |
 
-All under `src/grant_radar/`. Deployment and operations are documented in the [Spanish README](./README.es.md), and design decisions in [`docs/`](./docs).
+All under `src/grant_radar/`. Deployment and operations are documented in the [Spanish README](./README.es.md).
 
 ## Scope
 
