@@ -220,11 +220,10 @@ print_next_steps() {
        y luego probar:
          cd $INSTALL_DIR && docker compose run --rm app \\
            python -m grant_radar.cli notify-test
-    2. Configurar Cloudflare Tunnel para exponer la API:
-         cloudflared tunnel route dns <tunnel> grants.tudominio.com
+    2. Publicar el panel con Tailscale Funnel: docs/dashboard-access.md
 
   NO programes cron: el scheduler interno (APScheduler, M5) ya lanza el
-  discovery diario a las 00:00. Un cron encima duplicaría el gasto de Tavily.
+  discovery diario a las 02:30. Un cron encima duplicaría el gasto de Tavily.
 ═══════════════════════════════════════════════════════════════════
 EOF
 }

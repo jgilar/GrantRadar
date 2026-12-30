@@ -80,7 +80,7 @@ services:
       - "0.0.0.0:8080:80"
 
   # Syncthing para sync auto desde el PC de la usuaria. Tras el primer arranque
-  # entra en la UI (`http://localhost:8384` vía Cloudflare Tunnel) y empareja
+  # entra en la UI (`http://<IP_TAILSCALE>:8384`, por la red Tailscale) y empareja
   # con el agente que corre en su PC. Marcar la carpeta `Documentos/Solicitudes
   # presentadas` como source en su PC y `/var/syncthing/Sync` como destino.
   syncthing:

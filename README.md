@@ -2,11 +2,11 @@
 
 **English** · [Español](./README.es.md)
 
-An agentic system that finds public and private grants a Spanish nonprofit can actually apply for, works out their real deadlines, and emails a short, ranked list every morning.
+A system that finds public and private grants a Spanish nonprofit can actually apply for, works out their real deadlines, and emails a short, ranked list every morning.
 
 It runs unattended every night on an ARM64 server in Oracle Cloud, using only free-tier LLM APIs.
 
-**It is not region-agnostic.** It is built for a nonprofit in Castilla-La Mancha, one of Spain's 17 autonomous communities, and using it elsewhere means [changing code](#what-is-tied-to-castilla-la-mancha).
+Built for a nonprofit in Castilla-La Mancha, one of Spain's 17 autonomous communities.
 
 > The code, comments and docs are in Spanish: the domain is Spanish administrative law, and so are its sources and its users.
 
@@ -36,30 +36,30 @@ flowchart LR
 4. **Date it.** Deadlines come from the registry, the gazette or the terms document, using Spanish working-day rules. Dates that are only a lower bound are labelled as such and rechecked every night.
 5. **Deliver.** An email and a small web panel, sorted by urgency, where a person has the last word.
 
-## What is tied to Castilla-La Mancha
-
-The project was written for one region and has only been run there.
-
-| | What |
-|---|---|
-| **Not tied to the region** | BDNS, the national registry, where calls from every administration are published; BOE, the state gazette; web search; the LLM cascade; email and panel |
-| **Tied, but set in YAML** | Organisation profile and territory, BDNS region codes, foundations to watch, search queries, and whether the regional gazette is read at all |
-| **Tied in the code** | The regional gazette: DOCM is Castilla-La Mancha's, and each region publishes its own in its own format. Also the regional public holidays used to count working days, the list of other regions' websites to ignore, and two lines of the LLM prompt that name the region |
-
-Changing only the YAML is not enough for another region: working days would be counted with the wrong public holidays, and its official websites would be thrown away as foreign.
-
 ## Engineering highlights
 
 - **Resilient LLM cascade on free tiers.** Gemini, Groq and Gemma, plus an optional self-hosted model, behind one interface and [configured in YAML](src/grant_radar/config/gate.yaml). Each provider has its own batch size, timeout and token budget. Retries, `retry-after`, oversized requests and exhausted daily quotas are handled separately, under a hard time limit. Whatever is left unjudged is retried in the morning.
-- **The model does not get to invent dates.** It may only point at text or interpret it, and the result is accepted only if the amount and unit are literally in the source. The arithmetic is deterministic code.
+- **Dates are computed by code, not by the model.** When the rules cannot read a deadline, a model may point at the sentence or interpret a registry field, but its answer is only accepted if the quote or the amount is literally in the source, and the date is then recomputed by deterministic code. A date the model gives on its own is used only when no other source has one, and is shown as unconfirmed.
 - **Deterministic first.** Anything a registry field or a rule can answer never reaches a model. That keeps the system cheap, testable and explainable.
 - **Failures are visible.** If the models go down, the email still goes out, says how many calls were left unjudged and when they will be retried.
 - **Privacy by design.** The nonprofit's own documents never leave the machine, and [a test](tests/unit/test_rgpd_invariant.py) checks that its identity never appears in web search queries.
 - **Tested.** More than 1,200 tests, which pass with no network access. A separate golden set runs against the real models, for when the prompt changes.
 
+## Maintenance
+
+A review of the nightly results in December 2026 found three problems, each fixed with tests that reproduce it:
+
+- **The LLM fallback failed on most nights.** The backup model had been retired by its provider, and batches sized for the primary model did not fit the others. The provider is now chosen before the batch is cut, and each kind of error gets its own response: retry, split the batch, park the provider or drop it.
+- **Calls left unjudged were never looked at again.** They are now retried the same morning and the following night, and the email says how many are pending.
+- **Some deadlines were wrong.** The registry sometimes splits a deadline across two fields and only one was read, and approximate dates were never rechecked. Both fields are read now, and approximate dates are rechecked every night.
+
+Earlier incidents are written up in [`docs/`](./docs).
+
+Built with AI coding assistants. I set the requirements, decide what gets changed and verify the results against the tests and the live system.
+
 ## Tech stack
 
-Python 3.12 · asyncio · FastAPI · htmx · Pydantic · SQLite (WAL, FTS5) · APScheduler · httpx · structlog · Docker Compose · pytest · respx · Ruff · mypy · uv
+Python 3.12 · asyncio · FastAPI · htmx · Pydantic · SQLite (WAL, FTS5) · APScheduler · httpx · structlog · Docker Compose · pytest · respx · Ruff · uv
 
 ## Quick start
 
@@ -98,6 +98,10 @@ uv run ruff check src/ tests/
 | `corpus/`, `drafter/` | Local document index and draft generation (off by default) |
 
 All under `src/grant_radar/`. Deployment and operations are documented in the [Spanish README](./README.es.md), and design decisions in [`docs/`](./docs).
+
+## Scope
+
+Built for one region and only run there. The national sources (BDNS and BOE), the LLM cascade, the email and the panel do not depend on it, and the organisation profile, search queries and foundations to watch are set in YAML. The regional gazette crawler and the regional public holidays used to count working days are in code, so another region needs code changes.
 
 ## License
 

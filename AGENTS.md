@@ -1,26 +1,4 @@
-# AGENTS.md
-
-project_name: grant-radar
-agent_name: GrantRadar
-primary_language: python
-deploy_target: mono
-complexity_default: HIGH
-force_cloud_only: false
-files_analyzed: n/a (prompt-only)
-
-## operational_contract
-- runtime_entrypoint: langgraph_runtime.py:main
-- run_task_contract: langgraph_runtime.py:run_task
-- compile_mode: standalone_scaffold
-- safety_profile: fail_closed
-
-## operation
-- local_run: AMO_TASK="health-check" python langgraph_runtime.py
-- build: `cp .env.example .env && uv sync`
-- docker_run: docker compose up --build
-- expected_output: agent specific (see Original prompt below).
-
-## Original prompt
+# GrantRadar: encargo original
 
 > El encargo con el que empezó el proyecto, sin los detalles del servidor. Se
 > conserva como contexto: varias piezas se resolvieron después de otra forma.
@@ -111,38 +89,3 @@ DELIVERABLES DEL SCAFFOLD
 - README con pasos de despliegue en Oracle Cloud (firewall, swap, systemd).
 - Tests unitarios al menos para: parser de BOE, dedupe, retrieval, ensamblado de prompt del drafter.
 ```
-
-## File map
-
-| Archivo | Rol | User-editable |
-|---|---|---|
-| `AGENTS.md` | intent context: prompt original + mapa de archivos + pistas | — |
-| `.env.example` | variables de entorno (copiar a .env antes de arrancar) | — |
-| `agent.py` | entrypoint del agente (rellenar `run_task` con la lógica del prompt) | ✎ sí |
-| `langgraph_runtime.py` | wrapper LangGraph del agente; expone `main()` y `run_task()` | ✎ sí |
-| `Procfile` | declaración de procesos para Heroku/Render-style runners | — |
-| `metrics.py` | stub de métricas Prometheus (observability=True) | — |
-| `health.py` | stub de health check HTTP (observability=True) | — |
-| `grant-radar.service` | unit systemd `&lt;project&gt;.service` para despliegue host (systemd=True) | — |
-| `pyproject.toml` | manifest Python (dependencias y entrypoints) | — |
-| `Dockerfile` | imagen del agente (multi-stage en compose) | — |
-| `README.md` | instrucciones de build/run específicas del lenguaje | — |
-
-
-> Los archivos marcados ✎ son donde el implementador rellena la lógica de
-> negocio descrita en el prompt. Recompilar con `force=True` SOBRESCRIBE su
-> contenido — usar con cuidado.
-
-## Implementation pointers (python)
-
-- Lógica del agente: rellenar `run_task()` en `agent.py`. Mantener `run_task` puro y deterministic-when-possible para que los tests sean estables.
-- Inicialización pesada (clientes, conexiones, modelos cargados): hacerla en module scope o en `__init__` de un singleton, NO dentro de `run_task` — se ejecuta por cada tarea.
-- Métricas y health: `metrics.py` y `health.py` cuando se compila con `observability=True`. Si no, ignorar.
-- Variables de entorno: añadir a `.env.example` y consumirlas con `os.environ` o pydantic-settings.
-
-
-## security_notes
-- Do not add dynamic eval/exec in generated runtime.
-- Keep imports minimal and deterministic.
-- Enforce explicit timeouts for long-running tasks.
-- Validate all external inputs at boundaries; trust internal callers.

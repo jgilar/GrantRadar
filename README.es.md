@@ -2,9 +2,9 @@
 
 [English](./README.md) · **Español**
 
-Sistema agéntico para una técnica de captación de fondos de una ONG española. Detecta nuevas convocatorias de subvenciones, decide cuáles son realmente solicitables, almacena el histórico y notifica por email.
+Sistema para una técnica de captación de fondos de una ONG española. Detecta nuevas convocatorias de subvenciones, decide cuáles son realmente solicitables, almacena el histórico y notifica por email.
 
-**No es agnóstico de la comunidad autónoma.** Está hecho para una entidad de Castilla-La Mancha, y usarlo en otra obliga a [tocar código](#qué-está-atado-a-castilla-la-mancha).
+Está hecho para una entidad de Castilla-La Mancha.
 
 > **Estado:** en producción, corre cada noche. La redacción de borradores está implementada pero apagada por defecto. Ver [AGENTS.md](./AGENTS.md) para el encargo original.
 
@@ -53,17 +53,17 @@ modelo autoalojado). Apuntar a un modelo propio es cambiar ese YAML, no el códi
 todas las patas se registra como error y el correo sale igualmente con lo verificado contra
 BDNS, bajo un aviso visible: un fallo de cuota no puede traducirse en silencio.
 
-## Qué está atado a Castilla-La Mancha
+## Mantenimiento
 
-Se escribió para una sola comunidad y solo se ha usado en ella.
+Una revisión de los resultados nocturnos en diciembre de 2026 encontró tres problemas, cada uno arreglado con tests que lo reproducen:
 
-| | Qué |
-|---|---|
-| **No depende de la comunidad** | La BDNS, el registro nacional donde se publican las convocatorias de todas las administraciones; el BOE; la búsqueda web; la cascada de modelos; el correo y el panel |
-| **Depende, pero se cambia en los YAML** | El perfil y el territorio de la entidad (`ong_profile.yaml`), y en `sources.yaml` y `watchers.yaml` las regiones de la BDNS (`region_ids`), las fundaciones que se vigilan, las búsquedas y si se lee el diario autonómico (`docm.enabled`) |
-| **Depende y está en el código** | El diario autonómico: el DOCM es el de Castilla-La Mancha, y cada comunidad publica el suyo con su formato (`crawler/docm.py` y `deadline/archive.py`). También los festivos autonómicos con los que se cuentan los días hábiles (`deadline/rules.py`), la lista de webs de otras comunidades que se ignoran (`gate/prefilter.py`) y dos líneas del prompt que nombran la comunidad (`gate/prompt.py`) |
+- **La cascada de modelos fallaba casi todas las noches.** El proveedor había retirado el modelo de reserva, y los lotes pensados para el modelo principal no cabían en los demás. Ahora se elige quién contesta antes de cortar el lote, y cada tipo de error tiene su respuesta: reintentar, partir el lote, aparcar el proveedor o descartarlo.
+- **Las convocatorias sin evaluar no se volvían a mirar.** Ahora se reintentan esa misma mañana y la noche siguiente, y el correo dice cuántas quedan pendientes.
+- **Había plazos equivocados.** El registro a veces reparte el plazo en dos casillas y solo se leía una, y las fechas aproximadas no se revisaban nunca. Ahora se leen las dos y las aproximadas se revisan cada noche.
 
-Cambiar solo los YAML no basta para otra comunidad: los días hábiles se contarían con festivos que no son los suyos, y sus webs oficiales se descartarían por ajenas.
+Las incidencias anteriores están escritas en [`docs/`](./docs).
+
+Hecho con asistentes de IA para programar. Yo pongo los requisitos, decido qué se cambia y compruebo el resultado con los tests y en el sistema en marcha.
 
 ## Pre-requisitos
 
@@ -172,7 +172,7 @@ repo oficial `linux/centos/10`.
 
 - Acceso SSH como usuario con `sudo`.
 - Conexión saliente a internet (pull de imágenes + pings al BOE / Tavily).
-- (Opcional) cuenta Cloudflare con un Tunnel preconfigurado para exponer el panel.
+- (Opcional) Tailscale, para publicar el panel con Funnel: ver [docs/dashboard-access.md](./docs/dashboard-access.md).
 
 ### Deploy en 4 pasos (~5 minutos)
 
@@ -200,7 +200,7 @@ El script `deploy.sh` es idempotente — puedes ejecutarlo otra vez para re-apli
 
 1. Instala Docker engine + compose plugin (oficial, repo Docker).
 2. Crea swap de 2 GB como red de seguridad (el servidor no la trae por defecto).
-3. Configura `ufw` con SSH allow + deny incoming. La API queda en `127.0.0.1:8000` para pasar por Cloudflare Tunnel.
+3. Configura `ufw` con SSH allow + deny incoming. La API queda en `127.0.0.1:8000`; el panel se publica aparte con Tailscale Funnel.
 4. Crea los directorios persistentes con permisos correctos.
 5. Instala la systemd unit (`grant-radar.service`).
 6. Construye la imagen Docker, aplica migraciones SQLite, levanta el stack.
@@ -302,6 +302,10 @@ Comprueba que está vivo con `curl http://127.0.0.1:8000/health` → `scheduler_
 - `.python-version` pinea Python 3.12 (el `Dockerfile` también).
 - `Dockerfile` usa `uv sync --frozen --no-dev` — falla si `uv.lock` está desactualizado.
 - Imagen base `python:3.12-slim-bookworm` tiene wheels arm64 oficiales para todas las deps.
+
+## Alcance
+
+Se escribió para una sola comunidad autónoma y solo se ha usado en ella. Las fuentes nacionales (BDNS y BOE), la cascada de modelos, el correo y el panel no dependen de ella, y el perfil de la entidad, las búsquedas y las fundaciones que se vigilan se cambian en los YAML. El rastreador del diario autonómico y los festivos autonómicos con los que se cuentan los días hábiles están en el código, así que otra comunidad obliga a tocarlo.
 
 ## Licencia
 
