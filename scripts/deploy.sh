@@ -5,7 +5,7 @@
 #   - Imagen base ARM64 de familia Debian/Ubuntu (apt) u Oracle Linux/RHEL (dnf).
 #     El server de producción es Oracle Linux.
 #   - Usuario actual con sudo.
-#   - Repo ya clonado en /opt/grant-radar (ver paso 1 del README).
+#   - Repo ya clonado en /opt/grant-radar (ver paso 1 de docs/despliegue.md).
 #   - .env ya rellenado en /opt/grant-radar/.env.
 #
 # Uso:

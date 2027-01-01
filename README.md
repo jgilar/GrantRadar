@@ -2,6 +2,8 @@
 
 **English** · [Español](./README.es.md)
 
+[![tests](https://github.com/jgilar/GrantRadar/actions/workflows/tests.yml/badge.svg)](https://github.com/jgilar/GrantRadar/actions/workflows/tests.yml)
+
 A system that finds public and private grants a Spanish nonprofit can actually apply for, works out their real deadlines, and emails them every morning, most urgent first.
 
 It runs unattended every night on an ARM64 server in Oracle Cloud, using only free-tier LLM APIs.
@@ -43,9 +45,11 @@ flowchart LR
 - **Deterministic first.** Anything a registry field or a rule can answer never reaches a model. That keeps the system cheap, testable and explainable.
 - **Failures are visible.** If the models go down, the email still goes out, says how many calls were left unjudged and when they will be retried.
 - **Private documents stay local.** The nonprofit's own documents never leave the machine, and [a test](tests/unit/test_rgpd_invariant.py) checks that its identity appears neither in web search queries nor in the prompts sent to the model providers, which only get an unnamed profile: region, topics and amount range.
-- **Tested.** More than 1,200 tests, which pass with no network access. A separate golden set runs against the real models, for when the prompt changes.
+- **Tested.** More than 1,200 tests that cannot reach the internet, because the suite itself blocks it, run on every push. A separate golden set runs against the real models, for when the prompt changes.
 
 ## Maintenance
+
+The history starts on the day the repository was published: the first commit is the whole system as it was running, with the fixes below already in it. Later commits are smaller maintenance changes.
 
 A review of the nightly results in December 2026 found three problems, each fixed with tests that reproduce it:
 
@@ -57,7 +61,7 @@ Built with AI coding assistants. I set the requirements, decide what gets change
 
 ## Tech stack
 
-Python 3.12 · asyncio · FastAPI · htmx · Pydantic · SQLite (WAL, FTS5) · APScheduler · httpx · structlog · Docker Compose · pytest · respx · Ruff · uv
+Python 3.12 · asyncio · FastAPI · htmx · Pydantic · SQLite (WAL, FTS5) · APScheduler · httpx · structlog · Docker Compose · pytest · respx · Ruff · uv · GitHub Actions
 
 ## Quick start
 
@@ -96,7 +100,7 @@ uv run ruff check src/ tests/
 | `scheduler/` | Nightly jobs |
 | `corpus/`, `drafter/` | Local document index and draft generation (experimental: tested only against a mocked model, never used in production, off) |
 
-All under `src/grant_radar/`. Deployment and operations are documented in the [Spanish README](./README.es.md).
+All under `src/grant_radar/`. The reasoning behind each part is in [docs/arquitectura.md](docs/arquitectura.md), and deployment and operations in [docs/despliegue.md](docs/despliegue.md), both in Spanish.
 
 ## Scope
 

@@ -30,7 +30,7 @@ LOCAL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 REMOTE="${REMOTE:-grant-radar}"
 SERVICE="${SERVICE:-grant-radar.service}"
-# Canónico: /opt/grant-radar (lo asumen deploy.sh, el README y el
+# Canónico: /opt/grant-radar (lo asumen deploy.sh, docs/despliegue.md y el
 # WorkingDirectory de la systemd unit). El directorio pertenece a opc para que
 # el rsync no necesite sudo.
 REMOTE_DIR="${REMOTE_DIR:-/opt/grant-radar}"
