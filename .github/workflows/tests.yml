@@ -1,0 +1,42 @@
+# Pasa el estilo y los tests en cada push a main y en cada pull request.
+#
+# No necesita secretos: la suite no sale a internet (lo impide tests/conftest.py)
+# y usa los YAML de ejemplo, porque los de la entidad no están en el repositorio.
+# Los tests marcados `llm`, que hablan con los modelos reales, quedan fuera.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Las acciones van fijadas por commit: una etiqueta se puede mover.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+
+      # --locked falla si uv.lock no corresponde a pyproject.toml.
+      - name: Instalar dependencias
+        run: uv sync --locked --extra dev
+
+      - name: Estilo
+        run: uv run ruff check src/ tests/
+
+      - name: Tests
+        run: uv run pytest tests/ -q
