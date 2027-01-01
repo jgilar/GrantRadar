@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import ipaddress
+import socket
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -21,6 +25,80 @@ def _settings_ignore_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
     máquina del desarrollador: en CI y en el contenedor ese fichero no existe.
     """
     monkeypatch.setitem(Settings.model_config, "env_file", None)
+
+
+_LOCAL = {"localhost", "127.0.0.1", "::1"}
+
+
+@pytest.fixture(autouse=True)
+def sin_red(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[list[str]]:
+    """Ningún test sale a internet.
+
+    Un test que abre una conexión real mide a un tercero, tarda y se rompe cuando
+    ese tercero se cae. Aquí la conexión se corta y, además, el test falla al
+    terminar. Lo segundo hace falta porque casi todo el pipeline se traga los
+    errores de red a propósito: sin ello, el test pasaría igual y nadie se
+    enteraría de que ha intentado salir.
+
+    Quedan fuera los marcados `llm`, que existen para hablar con los modelos
+    reales, y las direcciones de la propia máquina.
+    """
+    intentos: list[str] = []
+    if request.node.get_closest_marker("llm"):
+        yield intentos
+        return
+
+    connect = socket.socket.connect
+    connect_ex = socket.socket.connect_ex
+    getaddrinfo = socket.getaddrinfo
+
+    def _host(destino: Any) -> str | None:
+        host = destino[0] if isinstance(destino, tuple) else destino
+        return host.decode("ascii", "replace") if isinstance(host, bytes) else host
+
+    def _es_local(destino: Any) -> bool:
+        host = _host(destino)
+        return host is None or host in _LOCAL
+
+    def _es_ip(host: str | None) -> bool:
+        try:
+            ipaddress.ip_address(host or "")
+        except ValueError:
+            return False
+        return True
+
+    def _connect(self: socket.socket, address: Any) -> None:
+        if self.family == socket.AF_UNIX or _es_local(address):
+            return connect(self, address)
+        intentos.append(f"conexión a {address!r}")
+        raise OSError("red bloqueada en los tests")
+
+    def _connect_ex(self: socket.socket, address: Any) -> int:
+        if self.family == socket.AF_UNIX or _es_local(address):
+            return connect_ex(self, address)
+        intentos.append(f"conexión a {address!r}")
+        raise OSError("red bloqueada en los tests")
+
+    def _getaddrinfo(host: Any, *args: Any, **kwargs: Any) -> Any:
+        # Una IP escrita tal cual no consulta a nadie: la corta `connect`.
+        if _es_local(host) or _es_ip(_host(host)):
+            return getaddrinfo(host, *args, **kwargs)
+        intentos.append(f"resolución de {_host(host)!r}")
+        raise socket.gaierror(socket.EAI_NONAME, "red bloqueada en los tests")
+
+    monkeypatch.setattr(socket.socket, "connect", _connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", _connect_ex)
+    monkeypatch.setattr(socket, "getaddrinfo", _getaddrinfo)
+    yield intentos
+    if intentos:
+        pytest.fail(
+            "el test ha intentado salir a la red ("
+            + "; ".join(intentos)
+            + "). Simula la respuesta con respx.",
+            pytrace=False,
+        )
 
 
 def _build_docx(path: Path, headings_and_bodies: list[tuple[str, str]]) -> None:

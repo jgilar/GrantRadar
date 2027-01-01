@@ -15,7 +15,9 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+import httpx
 import pytest
+import respx
 
 from grant_radar.config.settings import Settings
 from grant_radar.crawler.base import Opportunity
@@ -85,7 +87,14 @@ def _verdict(fingerprint: str, encaje: float = 0.7) -> GateVerdict:
     )
 
 
+@respx.mock
 async def test_las_tres_familias_llegan_al_correo(settings: Settings) -> None:
+    # La que no trae pistas intenta bajarse su convocatoria para leerla. Aquí el
+    # registro contesta que no existe: el resultado es el mismo que con la ficha
+    # real, que no dice nada, y el test no depende de que el registro responda.
+    registro = respx.route(host="www.infosubvenciones.es").mock(
+        return_value=httpx.Response(404)
+    )
     repo = OpportunityRepo(settings.db_path)
 
     registral = _opp(
@@ -138,6 +147,7 @@ async def test_las_tres_familias_llegan_al_correo(settings: Settings) -> None:
 
     assert sin_pistas.deadline is None
     assert sin_pistas.deadline_origin == "desconocido"
+    assert registro.called  # se intentó leer el documento antes de rendirse
 
     # --- Y el panel ve lo mismo que el correo ------------------------------
     for opp in opportunities:

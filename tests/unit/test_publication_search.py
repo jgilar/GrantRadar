@@ -580,8 +580,14 @@ class TestBucleDeBusqueda:
         assert answer.citations == ()
         assert publication.parse_answer(answer, today=TODAY, alta_bdns=ALTA) is None
 
+    @respx.mock
     async def test_si_no_hay_modelo_es_un_error_del_provider(self) -> None:
         """Y `lookup_publication_date` lo traga: el correo no depende de esto."""
+        # La consulta semilla se lanza antes de preguntar al modelo, así que el
+        # buscador sí recibe una llamada aunque luego no haya quien la lea.
+        semilla = respx.post(TAVILY_ENDPOINT).mock(
+            side_effect=_tavily_search([SUMARIO_DOCM])
+        )
         search = self._search()          # la pata falla a la primera
         with pytest.raises(ProviderError):
             await search.search(system="s", user="u")
@@ -590,6 +596,7 @@ class TestBucleDeBusqueda:
             search, titulo="Convocatoria", today=TODAY
         )
         assert found is None
+        assert semilla.call_count == 1
 
     @respx.mock
     async def test_al_modelo_se_le_explica_como_buscar(self) -> None:
