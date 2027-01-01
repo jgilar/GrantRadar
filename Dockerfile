@@ -22,7 +22,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 # Copia código. Todo lo demás está en .dockerignore.
 COPY src/ ./src/
-COPY AGENTS.md README.md ./
+COPY README.md ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 

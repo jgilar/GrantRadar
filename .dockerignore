@@ -45,4 +45,3 @@ Thumbs.db
 # Plan files / docs intermedios
 *.md
 !README.md
-!AGENTS.md
