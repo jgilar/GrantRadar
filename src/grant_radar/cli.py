@@ -32,7 +32,7 @@ from grant_radar.storage.db import init_db
 
 app = typer.Typer(
     name="grant-radar",
-    help="Sistema de descubrimiento y drafting de subvenciones para una ONG.",
+    help="Detecta subvenciones para una ONG, las evalúa, calcula sus plazos y avisa por correo.",
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
 )

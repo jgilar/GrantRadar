@@ -1,7 +1,7 @@
 [project]
 name = "grant-radar"
 version = "0.1.0"
-description = "Sistema de descubrimiento y drafting de solicitudes de subvenciones para una ONG."
+description = "Detecta subvenciones para una ONG, las evalúa con modelos, calcula sus plazos y avisa por correo."
 readme = "README.md"
 requires-python = ">=3.12"
 license = {text = "MIT"}
