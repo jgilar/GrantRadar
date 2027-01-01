@@ -1,6 +1,6 @@
 # Pasa el estilo y los tests en cada push a main y en cada pull request.
 #
-# No necesita secretos: la suite no sale a internet (lo impide tests/conftest.py)
+# No necesita secretos: la suite se pasa sin conexión (lo fuerza tests/conftest.py)
 # y usa los YAML de ejemplo, porque los de la entidad no están en el repositorio.
 # Los tests marcados `llm`, que hablan con los modelos reales, quedan fuera.
 name: tests

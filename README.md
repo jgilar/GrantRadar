@@ -45,7 +45,7 @@ flowchart LR
 - **Deterministic first.** Anything a registry field or a rule can answer never reaches a model. That keeps the system cheap, testable and explainable.
 - **Failures are visible.** If the models go down, the email still goes out, says how many calls were left unjudged and when they will be retried.
 - **Private documents stay local.** The nonprofit's own documents never leave the machine, and [a test](tests/unit/test_rgpd_invariant.py) checks that its identity appears neither in web search queries nor in the prompts sent to the model providers, which only get an unnamed profile: region, topics and amount range.
-- **Tested.** More than 1,200 tests that cannot reach the internet, because the suite itself blocks it, run on every push. A separate golden set runs against the real models, for when the prompt changes.
+- **Tested.** More than 1,200 tests that run offline: the suite itself blocks outbound connections and ignores proxy settings. CI runs them on every push. A separate golden set runs against the real models, for when the prompt changes.
 
 ## Maintenance
 

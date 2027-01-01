@@ -59,7 +59,7 @@ uv run ruff check src/ tests/
 uv run pytest tests/integration/test_gate_golden_live.py -m llm -q
 ```
 
-La suite no sale a internet: `tests/conftest.py` corta cualquier conexión y hace fallar al test que lo intente. El estilo y la misma suite se pasan en GitHub Actions en cada push (`.github/workflows/tests.yml`).
+La suite se pasa sin conexión: `tests/conftest.py` corta las conexiones salientes, ignora los proxies del entorno y hace fallar al test que intente salir. El estilo y la misma suite se pasan en GitHub Actions en cada push (`.github/workflows/tests.yml`).
 
 ## Despliegue en producción (Oracle Cloud, ARM64)
 

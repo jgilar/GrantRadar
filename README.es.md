@@ -45,7 +45,7 @@ flowchart LR
 - **Primero lo determinista.** Lo que puede contestar una casilla del registro o una regla no llega nunca a un modelo. Eso mantiene el sistema barato, comprobable y explicable.
 - **Los fallos se ven.** Si los modelos se caen, el correo sale igualmente y dice cuántas convocatorias quedaron sin evaluar y cuándo se reintentan.
 - **Los documentos privados no salen.** Los documentos de la entidad no salen de la máquina, y [un test](tests/unit/test_rgpd_invariant.py) comprueba que su identidad no aparece ni en las búsquedas web ni en lo que se manda a los proveedores de modelos, que solo reciben un perfil sin nombre: ámbito, temas y rango de importes.
-- **Probado.** Más de 1.200 tests que no pueden salir a internet, porque la propia suite lo impide, y que se pasan en cada push. Aparte hay un conjunto de casos que se evalúa contra los modelos reales, para cuando cambia el prompt.
+- **Probado.** Más de 1.200 tests que se pasan sin conexión: la propia suite corta las conexiones salientes e ignora los proxies del entorno. La CI los ejecuta en cada push. Aparte hay un conjunto de casos que se evalúa contra los modelos reales, para cuando cambia el prompt.
 
 ## Mantenimiento
 

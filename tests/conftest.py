@@ -28,6 +28,11 @@ def _settings_ignore_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 _LOCAL = {"localhost", "127.0.0.1", "::1"}
+_UNIX = getattr(socket, "AF_UNIX", None)  # en Windows no existe
+_PROXIES = (
+    "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY",
+    "http_proxy", "https_proxy", "all_proxy",
+)
 
 
 @pytest.fixture(autouse=True)
@@ -43,12 +48,21 @@ def sin_red(
     enteraría de que ha intentado salir.
 
     Quedan fuera los marcados `llm`, que existen para hablar con los modelos
-    reales, y las direcciones de la propia máquina.
+    reales, y las direcciones de la propia máquina. Como esas no se bloquean, se
+    quitan los proxies del entorno: uno local recibiría la petición y la sacaría
+    él.
+
+    A un servicio de la propia máquina solo llega el test que escriba su
+    dirección a mano: el código no trae ninguna. El modelo local se busca por
+    defecto en `ollama`, un nombre de la red de Docker, y eso sí se corta.
     """
     intentos: list[str] = []
     if request.node.get_closest_marker("llm"):
         yield intentos
         return
+
+    for variable in _PROXIES:
+        monkeypatch.delenv(variable, raising=False)
 
     connect = socket.socket.connect
     connect_ex = socket.socket.connect_ex
@@ -70,13 +84,13 @@ def sin_red(
         return True
 
     def _connect(self: socket.socket, address: Any) -> None:
-        if self.family == socket.AF_UNIX or _es_local(address):
+        if self.family == _UNIX or _es_local(address):
             return connect(self, address)
         intentos.append(f"conexión a {address!r}")
         raise OSError("red bloqueada en los tests")
 
     def _connect_ex(self: socket.socket, address: Any) -> int:
-        if self.family == socket.AF_UNIX or _es_local(address):
+        if self.family == _UNIX or _es_local(address):
             return connect_ex(self, address)
         intentos.append(f"conexión a {address!r}")
         raise OSError("red bloqueada en los tests")
